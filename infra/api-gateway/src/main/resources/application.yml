@@ -1,0 +1,56 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Repassa X-Forwarded-* (incluindo o prefixo removido) para os serviços montarem links e Location corretos.
+          trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:127\.0\.0\.1|0:0:0:0:0:0:0:1}
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 10s
+          routes:
+            # Prefixo /api/gestao identifica o serviço de destino e é removido antes do encaminhamento.
+            - id: gestao-planos
+              uri: lb://gestaoplanosvoo
+              predicates:
+                - Path=/api/gestao/**
+              filters:
+                - StripPrefix=2
+                - name: CircuitBreaker
+                  args:
+                    name: gestaoplanosvoo
+                    fallbackUri: forward:/fallback/gestaoplanosvoo
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+  timelimiter:
+    configs:
+      default:
+        # Acima do response-timeout do cliente HTTP, para que o tempo esgotado seja reportado como 504.
+        timeout-duration: 11s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,gateway

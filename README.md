@@ -38,13 +38,35 @@ podem ser consultados pela API (UC01), mas são carregados por script (ver [deci
 
 ## Como executar
 
+São três aplicações Java, cada uma num terminal, além do PostgreSQL. Ordem de inicialização:
+
 ```bash
-# 1. Subir o PostgreSQL 16 (porta 5432, banco/usuário/senha: planosvoo)
+# 1. PostgreSQL 16 (porta 5432, banco/usuário/senha: planosvoo)
 docker compose up -d
 
-# 2. Compilar e executar a aplicação (porta 8080)
+# 2. Eureka — registro e descoberta de serviços (painel em http://localhost:8761)
+./mvnw -f infra/eureka-server/pom.xml spring-boot:run
+
+# 3. Gestão de planos — o monólito da Parte 1 (porta 8081)
 ./mvnw spring-boot:run
+
+# 4. API Gateway — ponto de entrada (porta 8080)
+./mvnw -f infra/api-gateway/pom.xml spring-boot:run
 ```
+
+A gestão aparece no painel do Eureka como `GESTAOPLANOSVOO` em poucos segundos. A partir daí, **todas as
+requisições da demonstração passam pelo gateway**, com o prefixo do serviço:
+
+| Porta | Aplicação | Uso |
+|---|---|---|
+| **8080** | API Gateway | **Entrada do cliente.** `/api/gestao/**` → gestão (o prefixo é removido) |
+| 8761 | Eureka | Painel e API de registro |
+| 8081 | Gestão de planos | Acesso direto só para diagnóstico e Swagger UI |
+| 5432 | PostgreSQL | Banco da gestão |
+
+Se a gestão estiver fora do ar, o gateway responde `503` (ou `504` por tempo esgotado) com
+`codigo: SERVICO_INDISPONIVEL` (ver [decisão M1](docs/decisoes.md#m1-etapa-2-infraestrutura-ao-redor-do-monólito-eureka--api-gateway)).
+As rotas ativas podem ser vistas em <http://localhost:8080/actuator/gateway/routes>.
 
 Na primeira inicialização, a aplicação:
 

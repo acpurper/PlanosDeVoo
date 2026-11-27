@@ -376,3 +376,80 @@ e as consultas de disponibilidade (UC04/UC05) usam `reservas.daAerovia(...)`/`re
 **Alternativa.** Manter a geração das reservas dentro de `PlanoDeVoo.aprovar`, como antes. O agregado
 acumulava duas responsabilidades (ciclo de vida e ocupação de recursos), e o caso de uso precisava manusear
 a porta de reservas diretamente.
+
+---
+
+# Parte 2 — Evolução para microsserviços
+
+## M1. Etapa 2: infraestrutura ao redor do monólito (Eureka + API Gateway)
+
+**Decisão.** Dois projetos Spring Boot novos, separados do monólito, em `infra/`:
+
+| Componente | Projeto | Porta | Papel |
+|---|---|---|---|
+| Eureka | `infra/eureka-server` | 8761 | Catálogo de instâncias (registro e descoberta). Não transporta requisições |
+| API Gateway | `infra/api-gateway` | 8080 | Único ponto de entrada da demonstração. Resolve o destino pelo Eureka (`lb://`) |
+| Gestão de planos | raiz do repositório | 8081 | Monólito, agora cliente do Eureka (`spring.application.name: gestaoplanosvoo`) |
+| PostgreSQL | `docker-compose.yml` | 5432 | Banco da gestão |
+
+O monólito continua na raiz para que o código da Parte 1 não mude de lugar: a única alteração nele é a
+dependência do cliente Eureka, a porta e `server.forward-headers-strategy`.
+
+```mermaid
+flowchart LR
+    cliente["Cliente HTTP"] -->|":8080 /api/gestao/**"| gw["API Gateway"]
+    gw -->|"lb://gestaoplanosvoo (StripPrefix=2)"| gestao["Gestão de planos :8081"]
+    gestao --- db[("PostgreSQL planosvoo")]
+    gestao -. registra-se .-> eureka["Eureka :8761"]
+    gw -. registra-se e consulta instâncias .-> eureka
+```
+
+**Rotas e adaptação de caminhos.** Cada serviço de negócio recebe um prefixo próprio no gateway
+(`/api/gestao/**` agora; `/api/cadastro/**` e `/api/registro/**` nas etapas seguintes). O filtro
+`StripPrefix=2` remove o prefixo, então a API da gestão segue exatamente a mesma da Parte 1
+(`GET /api/gestao/planos/1` → `GET /planos/1`). O prefixo evita conflito entre serviços que expõem
+recursos com o mesmo nome (por exemplo, `/aeroportos` no cadastro e `/aeroportos/{codigo}/vagas-livres`
+na gestão, após a Etapa 3). Caminhos fora das rotas respondem 404 no próprio gateway.
+
+O gateway envia `X-Forwarded-Host/Port/Prefix` e a gestão os usa (`forward-headers-strategy: framework`).
+Assim o cabeçalho `Location` do `POST /planos` aponta para `http://localhost:8080/api/gestao/planos/{id}`,
+e não para o endereço interno.
+
+**Preservação das operações e erros.** O gateway não altera corpo, status nem cabeçalhos das respostas: os
+`ProblemDetail` 400/404/409/422 da gestão chegam iguais ao cliente.
+
+**Destino indisponível.** A rota tem um filtro `CircuitBreaker` (Resilience4j) com `fallbackUri` para o
+`FallbackController`, que responde no mesmo formato RFC 7807 das APIs, com `codigo: SERVICO_INDISPONIVEL`:
+
+| Situação | HTTP | `motivo` |
+|---|---|---|
+| Nenhuma instância registrada no Eureka ou conexão recusada | 503 | `SEM_CONEXAO` |
+| Sem resposta em 10 s (`response-timeout`) | 504 | `TEMPO_ESGOTADO` |
+| 50% de falhas nas últimas 10 chamadas: o circuito abre por 10 s e o gateway nem tenta encaminhar | 503 | `CIRCUITO_ABERTO` |
+
+Erros 4xx e 5xx devolvidos pela própria gestão **não** contam como falha do circuito: são respostas
+válidas do serviço e chegam inalteradas ao cliente. Limites de conexão (2 s) e de resposta (10 s) estão em
+`infra/api-gateway/src/main/resources/application.yml`.
+
+**Descoberta e tempos.** A gestão renova o registro a cada 5 s e expira em 15 s; o gateway atualiza o
+catálogo a cada 5 s; o Eureka remove instâncias expiradas a cada 5 s, com a autopreservação desligada.
+Em produção esses valores seriam maiores (padrão 30 s/90 s); aqui foram reduzidos para que a queda e a
+volta da gestão apareçam em poucos segundos na demonstração.
+
+**Autenticação e autorização.** A Parte 1 não adotou autenticação nem autorização (o enunciado da Parte 1
+não define usuários). O gateway não introduz nem remove esse controle: repassa os cabeçalhos da requisição
+sem alteração, de modo que um mecanismo adotado na gestão continuaria funcionando atrás dele.
+
+**Portas publicadas.** O gateway não impede o acesso direto: todas as aplicações rodam na máquina local e
+suas portas ficam acessíveis em `localhost`. A 8081 (gestão) continua aberta para diagnóstico e para o
+Swagger UI; a 8761 expõe o painel do Eureka. Em um ambiente real, só a 8080 seria publicada, e as demais
+ficariam numa rede interna.
+
+**Alternativas.**
+- *Rotas automáticas pelo Discovery Locator* (`/GESTAOPLANOSVOO/**`). Descartado: o enunciado pede rotas
+  explícitas, e o caminho externo ficaria preso ao nome interno do serviço.
+- *Gateway sem circuit breaker.* A indisponibilidade apareceria como 503 genérico do Spring, sem o formato
+  de erro da API e sem distinguir tempo esgotado de ausência de instância.
+- *Mover o monólito para um subdiretório e criar um POM agregador.* Descartado nesta etapa para não
+  deslocar o código da Parte 1; cada aplicação tem seu próprio `pom.xml` e é construída com o mesmo
+  Maven Wrapper (`./mvnw -f <projeto>/pom.xml`).

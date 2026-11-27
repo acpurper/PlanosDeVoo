@@ -1,0 +1,18 @@
+server:
+  port: ${PORT:8761}
+
+spring:
+  application:
+    name: eureka-server
+
+# Instância única: o servidor não se registra em si mesmo nem busca o catálogo de outro servidor.
+eureka:
+  instance:
+    hostname: localhost
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # Em ambiente de demonstração, remove rapidamente instâncias derrubadas em vez de preservá-las.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000

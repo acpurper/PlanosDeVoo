@@ -1,17 +1,19 @@
 ### Roteiro de demonstração — Sistema de Gestão de Planos de Voo
 #
 # Data de referência: 2026-12-01
-# Banco recém-criado (docker compose down -v && docker compose up -d) e aplicação no ar (./mvnw spring-boot:run).
+# Banco recém-criado (docker compose down -v && docker compose up -d) e Eureka, gestão e gateway no ar (ver README).
+# Todas as requisições passam pelo API Gateway (porta 8080); o prefixo /api/gestao é removido antes de chegar à gestão.
 #
 # Formato: extensão "REST Client" do VS Code (as requisições com "# @name" guardam a resposta,
 # e as seguintes usam {{nome.response.body.id}}). No IntelliJ, use o HTTP Client nativo.
-# Também dá para executar tudo pelo Swagger UI: http://localhost:8080/swagger-ui.html
+# O Swagger UI fica no acesso direto à gestão: http://localhost:8081/swagger-ui.html
 #
 # Planos da carga inicial: 1 a 5 aprovados em 2026-12-01; 6 aprovado em 2026-09-01 (já executado);
 # 7 em edição (autonomia excedida); 8 abandonado; 9 cancelado. Aeronaves: PP-LEN e PP-JAT (particulares), PR-AZA e PR-GOB
 # (passageiros), PR-CGA e PR-CGB (carga). Pilotos 1 a 4.
 
-@host = http://localhost:8080
+@gateway = http://localhost:8080
+@host = {{gateway}}/api/gestao
 
 ############################################################################
 # 0. Situação inicial
