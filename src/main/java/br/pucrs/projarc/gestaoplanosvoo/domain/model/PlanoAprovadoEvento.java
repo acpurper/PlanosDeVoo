@@ -15,6 +15,7 @@ public record PlanoAprovadoEvento(
         String versaoContrato,
         Long planoId,
         LocalDateTime aprovadoEm,
+        String criador,
         PilotoSnapshot piloto,
         AeronaveSnapshot aeronave,
         String origemCodigo,
@@ -63,10 +64,6 @@ public record PlanoAprovadoEvento(
             PousoSnapshot pouso) {
     }
 
-    /**
-     * Gera o snapshot imutável do plano aprovado. O {@code eventoId} é determinístico a partir do
-     * {@code planoId} para garantir idempotência mesmo em reenvios ou reinicializações.
-     */
     public static PlanoAprovadoEvento de(PlanoDeVoo plano, LocalDateTime aprovadoEm) {
         UUID eventoId = UUID.nameUUIDFromBytes(("plano-aprovado-" + plano.getId()).getBytes(StandardCharsets.UTF_8));
         Aeronave a = plano.getAeronave();
@@ -116,6 +113,7 @@ public record PlanoAprovadoEvento(
                 VERSAO_ATUAL,
                 plano.getId(),
                 aprovadoEm,
+                plano.getCriador(),
                 new PilotoSnapshot(plano.getPiloto().getId(), plano.getPiloto().getNome()),
                 aeronave,
                 plano.getOrigem().getCodigo(),

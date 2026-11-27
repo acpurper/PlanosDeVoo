@@ -116,7 +116,7 @@ public class DadosIniciaisRunner implements ApplicationRunner {
     }
 
     private Long plano(Long piloto, String aeronave, String origem, String destino, LocalDateTime partida) {
-        PlanoResponse p = criar.executar(new CriarPlanoRequest(piloto, aeronave, origem, destino, partida));
+        PlanoResponse p = criar.executar(new CriarPlanoRequest(piloto, aeronave, origem, destino, partida, "carga-inicial"));
         return p.id();
     }
 

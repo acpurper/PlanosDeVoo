@@ -36,6 +36,7 @@ public class PlanoMapper {
         Aeroporto destino = resolverAeroporto(e.getDestinoCodigo());
         List<Trecho> trechos = e.getTrechos().stream().map(this::paraDominio).toList();
         return PlanoDeVoo.reconstituir(e.getId(),
+                e.getCriador(),
                 malhaMapper.paraDominio(e.getPiloto()),
                 malhaMapper.paraDominio(e.getAeronave()),
                 origem,
@@ -56,6 +57,7 @@ public class PlanoMapper {
     }
 
     public void copiar(PlanoDeVoo plano, PlanoVooEntity e) {
+        e.setCriador(plano.getCriador());
         e.setPiloto(em.getReference(PilotoEntity.class, plano.getPiloto().getId()));
         e.setAeronave(em.getReference(AeronaveEntity.class, plano.getAeronave().getPrefixo()));
         e.setOrigemCodigo(plano.getOrigem().getCodigo());

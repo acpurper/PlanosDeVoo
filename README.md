@@ -1,191 +1,106 @@
-# Planos de Voo
+# Sistema de Gestão de Planos de Voo — Parte 2 (Microsserviços)
 
-Backend do **Sistema de Gestão de Planos de Voo**, trabalho final de Projeto e Arquitetura de Software
-(PUCRS). Grupo: Ana Clara Purper, Bianca Piassini, Maria Melloni e Tarciso Mota.
+Evolução para microsserviços do **Sistema de Gestão de Planos de Voo** (PUCRS — Projeto e Arquitetura de
+Software). Grupo: Ana Clara Purper, Bianca Piassini, Maria Melloni e Tarciso Mota.
 
 > **Data de referência dos dados iniciais: `2026-12-01`**
-> (configurada em `app.data-referencia`, no arquivo `src/main/resources/application.yml`)
+> (se a data já tiver passado no relógio local, suba a gestão com `APP_RELOGIO_FIXO=2026-11-20T10:00`)
 
-## Escopo desta entrega
+---
 
-Os 11 casos de uso do [modelo](docs/arquitetura.pdf) estão implementados:
+## Visão geral da arquitetura
 
-| UC | Caso de uso | Endpoint |
-|---|---|---|
-| UC01 | Consultar malha e recursos | `GET /aeroportos`, `/aeroportos/{codigo}`, `/aerovias`, `/aerovias/{id}`, `/pilotos`, `/aeronaves`, `/aeronaves/{prefixo}` |
-| UC02 | Criar plano | `POST /planos` |
-| UC03 | Editar percurso | `POST /planos/{id}/trechos`, `PUT` e `DELETE /planos/{id}/trechos/{ordem}` |
-| UC04 | Ver altitudes livres | `GET /aerovias/{id}/altitudes-livres?inicio=...&fim=...` |
-| UC05 | Ver vagas livres | `GET /aeroportos/{codigo}/vagas-livres?inicio=...&fim=...` |
-| UC06 | Validar plano | `POST /planos/{id}/validacao` |
-| UC07 | Aprovar plano | `POST /planos/{id}/aprovacao` |
-| UC08 | Consultar plano | `GET /planos/{id}` (trechos, horários calculados, situação e reservas) |
-| UC09 | Listar por situação | `GET /planos?situacao=EM_EDICAO\|APROVADO\|CANCELADO\|ABANDONADO` (sem o parâmetro, lista todos) |
-| UC10 | Abandonar plano | `POST /planos/{id}/abandono` |
-| UC11 | Cancelar plano | `POST /planos/{id}/cancelamento` |
+O sistema é composto por **três aplicações de negócio independentes** (cada uma com banco PostgreSQL próprio
+e arquitetura interna *Clean Architecture / Ports and Adapters*) e **três componentes de infraestrutura**:
 
-As consultas de disponibilidade (UC04 e UC05) retratam o momento da consulta e **não reservam nada**. Um
-recurso aparece como disponível quando está livre em todos os slots de uma hora que o período toca.
+| Componente | Diretório | Porta | Banco / Estado | Papel |
+|---|---|---|---|---|
+| **API Gateway** | `infra/api-gateway` | `8080` | Sem estado | Ponto único de entrada externo (`/api/gestao/**`, `/api/cadastro/**`, `/api/registro/**`), `StripPrefix=2` e `CircuitBreaker` |
+| **Eureka Server** | `infra/eureka-server` | `8761` | Catálogo em memória | Registro e descoberta das instâncias (não transporta tráfego de negócio) |
+| **Gestão de Planos** | raiz (`pom.xml`) | `8081` | PostgreSQL `planosvoo` | Pilotos, aeronaves, planos, validação, reservas atômicas e publicação via **Outbox Transacional** |
+| **Cadastro da Malha** | `servicos/cadastro-malha` | `8082` | PostgreSQL `cadastromalha` | Cadastro mestre e consulta de aeroportos, vagas e aerovias imutáveis (HTTP síncrono) |
+| **Registro de Aprovações** | `servicos/registro-aprovacoes` | `8083` | PostgreSQL `registroaprovacoes` | Consumidor RabbitMQ idempotente (`Manual ACK`) e consulta REST histórica de aprovações |
+| **PostgreSQL 16** | `docker-compose.yml` | `5432` | Volume `pgdata` | Três bases isoladas por usuário (`infra/postgres/init-databases.sql`) |
+| **RabbitMQ 3.13** | `docker-compose.yml` | `5672` / `15672` | Volume `rabbitmqdata` | Exchange durável `planos.aprovacoes.exchange`, fila durável e DLQ |
 
-Por orientação do professor, **não há casos de uso de cadastro**: aeroportos, aerovias, pilotos e aeronaves
-podem ser consultados pela API (UC01), mas são carregados por script (ver [decisão I1](docs/decisoes.md#i1-dispensa-dos-casos-de-uso-de-cadastro)).
+As quatro etapas obrigatórias estão identificadas por tags Git (`etapa-1`, `etapa-2`, `etapa-3` e `etapa-4`).
+
+---
 
 ## Pré-requisitos
 
 - **JDK 21** ou mais novo (`java -version`)
 - **Docker** com Docker Compose (`docker compose version`)
-- Não é preciso instalar o Maven: o projeto inclui o Maven Wrapper (`./mvnw`)
+- Maven Wrapper incluso (`./mvnw`)
 
-## Como executar
+---
 
-São três aplicações Java, cada uma num terminal, além do PostgreSQL. Ordem de inicialização:
+## Como preparar e executar o ambiente
 
 ```bash
-# 1. PostgreSQL 16 (porta 5432, banco/usuário/senha: planosvoo)
+# 1. Subir PostgreSQL (3 bases isoladas) e RabbitMQ (AMQP :5672, painel http://localhost:15672 user/pass: planosvoo)
 docker compose up -d
 
-# 2. Eureka — registro e descoberta de serviços (painel em http://localhost:8761)
+# 2. Subir o Eureka Server (painel http://localhost:8761)
 ./mvnw -f infra/eureka-server/pom.xml spring-boot:run
 
-# 3. Gestão de planos — o monólito da Parte 1 (porta 8081)
-./mvnw spring-boot:run
+# 3. Subir o Microsserviço de Cadastro da Malha (:8082) — popula POA, FLN, CWB, GRU e R1..R8 na 1ª execução
+./mvnw -f servicos/cadastro-malha/pom.xml spring-boot:run
 
-# 4. API Gateway — ponto de entrada (porta 8080)
+# 4. Subir o Microsserviço de Registro de Aprovações (:8083) — declara fila durável + DLQ
+./mvnw -f servicos/registro-aprovacoes/pom.xml spring-boot:run
+
+# 5. Subir o Backend de Gestão de Planos (:8081) — cria planos iniciais consultando o cadastro via HTTP
+APP_RELOGIO_FIXO=2026-11-20T10:00 ./mvnw spring-boot:run
+
+# 6. Subir o API Gateway (:8080) — ponto único de entrada do cliente externo
 ./mvnw -f infra/api-gateway/pom.xml spring-boot:run
 ```
 
-A gestão aparece no painel do Eureka como `GESTAOPLANOSVOO` em poucos segundos. A partir daí, **todas as
-requisições da demonstração passam pelo gateway**, com o prefixo do serviço:
-
-| Porta | Aplicação | Uso |
-|---|---|---|
-| **8080** | API Gateway | **Entrada do cliente.** `/api/gestao/**` → gestão (o prefixo é removido) |
-| 8761 | Eureka | Painel e API de registro |
-| 8081 | Gestão de planos | Acesso direto só para diagnóstico e Swagger UI |
-| 5432 | PostgreSQL | Banco da gestão |
-
-Se a gestão estiver fora do ar, o gateway responde `503` (ou `504` por tempo esgotado) com
-`codigo: SERVICO_INDISPONIVEL` (ver [decisão M1](docs/decisoes.md#m1-etapa-2-infraestrutura-ao-redor-do-monólito-eureka--api-gateway)).
-As rotas ativas podem ser vistas em <http://localhost:8080/actuator/gateway/routes>.
-
-Na primeira inicialização, a aplicação:
-
-1. aplica as migrações Flyway (`src/main/resources/db/migration`):
-   - `V1__schema.sql`: tabelas e restrições, incluindo as `UNIQUE` das reservas;
-   - `V2__malha_inicial.sql`: POA (41 vagas), FLN (16), CWB (26), GRU (115) e as aerovias R1 a R8;
-   - `V3__frota_pilotos.sql`: 4 pilotos e 6 aeronaves, duas por categoria;
-2. executa o `DadosIniciaisRunner`, que cria e aprova os planos iniciais **pelos próprios casos de uso**
-   (só roda se o banco não tiver nenhum plano).
-
-Os dados ficam no volume `pgdata` e **persistem entre reinicializações**. Para voltar ao estado inicial:
+Para recriar o ambiente do zero (limpando volumes de bancos e filas):
 
 ```bash
-docker compose down -v && docker compose up -d && ./mvnw spring-boot:run
+docker compose down -v && docker compose up -d
 ```
 
-Para gerar o jar: `./mvnw package` e depois `java -jar target/gestaoplanosvoo-0.1.0.jar`.
+---
 
-### Configuração
-
-| Variável | Padrão | Uso |
-|---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/planosvoo` | Endereço do banco |
-| `DB_USER` / `DB_PASSWORD` | `planosvoo` / `planosvoo` | Credenciais |
-| `APP_RELOGIO_FIXO` | vazio (relógio do sistema) | Fixa o "agora", ex.: `2026-11-20T10:00` |
-
-## Acessando a API
-
-- **Swagger UI:** <http://localhost:8080/swagger-ui.html>
-- **OpenAPI (JSON):** <http://localhost:8080/v3/api-docs>
-- **Roteiro de demonstração:** [`docs/demo.http`](docs/demo.http). Cobre o ciclo completo e cada tipo de
-  falha (percurso inconsistente, horário incompatível, restrições da aeronave, autonomia, conflito de
-  aerovia, vaga ocupada, aprovação sem reserva parcial, cancelamento e edição de plano não editável), além
-  das consultas da malha, de disponibilidade, da listagem por situação e do abandono. Pode
-  ser executado com a extensão REST Client do VS Code ou pelo HTTP Client do IntelliJ.
-
-Exemplo rápido:
+## Executando os testes automatizados
 
 ```bash
-curl -s localhost:8080/planos/1                       # plano aprovado da carga inicial
-curl -s "localhost:8080/planos?situacao=APROVADO"     # listagem por situação
-curl -s "localhost:8080/aerovias/R2/altitudes-livres?inicio=2026-12-01T08:00&fim=2026-12-01T10:00"
-curl -s "localhost:8080/aeroportos/GRU/vagas-livres?inicio=2026-12-01T09:00&fim=2026-12-01T11:00"
-curl -s -X POST localhost:8080/planos/7/validacao     # AUTONOMIA_EXCEDIDA
-curl -s -X POST localhost:8080/planos/6/cancelamento  # 409: voo já executado
-```
+# Testes de unidade e integração leve (sem exigir Docker aberto)
+./mvnw test
+./mvnw -f servicos/cadastro-malha/pom.xml test
+./mvnw -f servicos/registro-aprovacoes/pom.xml test
+./mvnw -f infra/api-gateway/pom.xml test
+./mvnw -f infra/eureka-server/pom.xml test
 
-## Dados iniciais
-
-Na data de referência **2026-12-01**, os planos aprovados ocupam **7 das 8 aerovias** (R1, R2, R3, R4, R5,
-R7 e R8). A R6 fica livre, e em cada aerovia só uma altitude está ocupada, o que permite demonstrar tanto
-conflitos quanto recursos disponíveis.
-
-| Plano | Situação | Resumo |
-|---|---|---|
-| 1 | APROVADO | PR-AZA POA→GRU por R2 a 30.000 pés, 08:10→09:12, pouso GRU vaga 1 |
-| 2 | APROVADO | PP-JAT POA→FLN (sobrevoo)→CWB por R1/R4 a 26.000, 14:00→15:02, pouso CWB vaga 1 |
-| 3 | APROVADO | PR-CGA (carga) GRU→CWB→FLN por R7/R5 a 32.000, 01:00→02:17 |
-| 4 | APROVADO | PR-GOB FLN→POA por R8 a 29.000, 10:30→10:57 |
-| 5 | APROVADO | PR-AZA GRU→POA por R3 a 30.000, 18:00→19:02 |
-| 6 | APROVADO em **2026-09-01** | voo já executado: não pode ser cancelado |
-| 7 | EM_EDICAO | PP-LEN POA→FLN→CWB em sobrevoo: 608 km > 595 km (autonomia) |
-| 8 | ABANDONADO | PP-JAT POA→FLN por R1 a 27.000, 20:00; nunca teve reservas |
-| 9 | CANCELADO | PR-AZA CWB→GRU por R6 a 31.000, 12:00→12:26; aprovado e cancelado, reservas liberadas |
-
-Com isso, a listagem por situação (UC09) já devolve planos nas quatro situações. O plano 9 só é cancelado
-se a partida ainda for futura quando o banco é criado; caso contrário, fica aprovado.
-
-| Aeronave | Categoria | km/h | Autonomia (85%) |
-|---|---|---|---|
-| PP-LEN | Particular | 400 | 700 km (595 km) |
-| PP-JAT | Particular | 600 | 1.500 km (1.275 km) |
-| PR-AZA | Passageiros | 850 | 5.000 km (4.250 km) |
-| PR-GOB | Passageiros | 830 | 4.000 km (3.400 km) |
-| PR-CGA | Carga | 780 | 3.500 km (2.975 km) |
-| PR-CGB | Carga | 700 | 1.000 km (850 km) |
-
-A data de referência precisa ser **futura** na apresentação, senão o cancelamento de plano aprovado futuro
-não pode ser demonstrado. Se ela já tiver passado, suba com `APP_RELOGIO_FIXO=2026-11-20T10:00`.
-
-## Testes
-
-```bash
+# Testes de integração completos da gestão com Testcontainers PostgreSQL 16 (requer Docker rodando)
 ./mvnw verify
 ```
 
-- **Unidade** (`src/test/.../domain` e `.../application`, sem Spring nem banco): tempo e chegada, slots
-  (incluindo os exemplos do enunciado), altitude, regras por categoria, autonomia, percurso e horários, pouso
-  e disponibilidade, acúmulo de violações, ciclo de vida e as consultas de altitudes e vagas livres.
-- **Integração** (`PlanoDeVooIT`, com Testcontainers e PostgreSQL 16 real; precisa do Docker rodando):
-  validar não cria reservas; aprovação com violação não grava nada; duas aprovações concorrentes do mesmo
-  slot resultam em uma aprovada e outra com 409, sem reserva parcial; cancelar plano futuro libera as
-  reservas; cancelar plano passado responde 409; editar plano aprovado responde 409. Também cobrem os erros
-  da API: 400 (campos ausentes), 404 (plano, piloto, aeronave, aeroporto, aerovia, vaga ou trecho
-  inexistente), 422 (origem igual ao destino, altitude inválida) e 409 (cancelar plano em edição).
-  E ainda: abandono (e 409 ao abandonar plano aprovado), listagem pelas quatro situações (e 400 para
-  situação desconhecida), altitudes e vagas livres contra a carga inicial (e 404/400/422 para recurso
-  inexistente, parâmetro ausente e período inválido) e as consultas da malha e da frota. Uma corrida entre edição e
-  aprovação do mesmo plano confirma que a edição espera o bloqueio e recebe 409, sem alterar o percurso aprovado.
+---
 
-Total: 72 testes de unidade e 24 de integração.
+## Roteiro de demonstração (critérios da Seção 7)
 
-## Arquitetura e documentação
+O arquivo [`docs/demo.http`](docs/demo.http) cobre todos os fluxos pelo **API Gateway (`http://localhost:8080`)**:
 
-**Clean Architecture / Ports and Adapters**, raiz `br.pucrs.projarc.gestaoplanosvoo`:
+1. **Acesso pelo Gateway e descoberta no Eureka:** `GET http://localhost:8761/eureka/apps` e `GET :8080/api/gestao/planos/1`.
+2. **Cadastro e consulta independente da malha:** `POST :8080/api/cadastro/aeroportos` (`GIG`), `POST :8080/api/cadastro/aerovias` (`R9`), `GET :8080/api/cadastro/aeroportos/POA/vagas` e filtro `?origem=POA&destino=GRU`.
+3. **Validação/aprovação usando dados HTTP + comportamento em falha:** pare o `cadastro-malha` e tente validar/aprovar um plano → a gestão responde `503 SERVICO_INDISPONIVEL` (distinto de `404 NAO_ENCONTRADO`) e não aprova nada.
+4. **Aprovação e registro assíncrono via RabbitMQ:** aprove um plano e consulte `GET :8080/api/registro/aprovacoes/{id}`. Validações (`UC06`) e aprovações recusadas (`422`/`409`) não geram registro.
+5. **Consumidor parado (consistência eventual):** pare o `registro-aprovacoes`, aprove um novo plano (sucesso `200 OK`, mensagem retida na fila durável), suba o `registro-aprovacoes` novamente e consulte `GET :8080/api/registro/aprovacoes/{id}`.
+6. **Recuperação após queda do RabbitMQ (Outbox Transacional):** execute `docker compose stop rabbitmq`, aprove um plano (`200 OK`), veja `status: "FALHA_ENVIO"` em `GET :8080/api/gestao/planos/outbox`, execute `docker compose start rabbitmq` e observe a transição automática para `PUBLICADO` após o `ACK` do broker.
+7. **Idempotência e cancelamento futuro:** reentregas do mesmo evento não duplicam linhas (`UNIQUE (evento_id)` e `UNIQUE (plano_id)`); cancelar o plano libera as reservas na gestão (`UC11`) e preserva o registro histórico em `registro-aprovacoes`.
 
-```
-domain/          Java puro: model/ (PlanoDeVoo, Trecho, Pouso, ...), model/aeronave/ (Strategy),
-                 model/reserva/, repository/ (portas), exception/
-application/     usecases/ (um por caso de uso, @Transactional em aprovar, cancelar e abandonar), dto/
-infrastructure/  api/ (controllers + ProblemDetail), persistence/ (entidades JPA, Spring Data,
-                 adaptadores, mappers), config/ (Clock, OpenAPI, carga inicial)
-```
+---
+
+## Documentação da entrega
 
 | Documento | Conteúdo |
 |---|---|
-| [`docs/enunciado.md`](docs/enunciado.md) | Enunciado completo (prevalece em caso de dúvida) |
-| [`docs/arquitetura.pdf`](docs/arquitetura.pdf) | Modelo de domínio UML, casos de uso, C4 (níveis 1 a 3), estrutura de pacotes e decisões, na versão entregue. Fonte em [`docs/arquitetura.html`](docs/arquitetura.html); o comando para regerar o PDF com o Chrome está no comentário do topo do HTML |
-| [`docs/dominio.png`](docs/dominio.png), [`docs/casos-de-uso.png`](docs/casos-de-uso.png) | Diagramas UML do domínio e dos casos de uso; fontes em [`dominio.puml`](docs/dominio.puml) e [`casos-de-uso.puml`](docs/casos-de-uso.puml) |
-| [`docs/c4.md`](docs/c4.md) | C4 níveis 1 a 3 da versão implementada, com tabelas de componentes e a dinâmica da aprovação; fontes PlantUML em [`docs/c4/`](docs/c4/) |
-| [`docs/decisoes.md`](docs/decisoes.md) | Decisões de implementação, com alternativas e justificativas |
-| [`docs/demo.http`](docs/demo.http) | Roteiro de requisições para a apresentação |
+| [`docs/contratos.md`](docs/contratos.md) | Rotas do Gateway, contratos REST (`cadastro-malha`, `registro-aprovacoes`, `gestaoplanosvoo`), timeouts e contrato JSON/AMQP do RabbitMQ |
+| [`docs/c4.md`](docs/c4.md) e [`docs/c4/`](docs/c4/) | Diagramas C4 (Contexto, Contêineres com Eureka/Gateway/RabbitMQ/3 bancos, Componentes e sequência de aprovação + Outbox) |
+| [`docs/dominio.puml`](docs/dominio.puml) | Modelo de domínio atualizado separado nos três contextos delimitados |
+| [`docs/decisoes.md`](docs/decisoes.md) | Decisões da Parte 1 (I1–I23) e da Parte 2 (M0–M3: portas, desacoplamento, Gateway/Eureka, separação de bancos, Outbox, Publisher Confirms, Manual ACK e idempotência) |
+| [`docs/demo.http`](docs/demo.http) | Roteiro executável completo para a apresentação |

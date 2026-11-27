@@ -18,7 +18,10 @@ import java.util.Objects;
 
 public class PlanoDeVoo {
 
+    public static final String CRIADOR_PADRAO = "nao-informado";
+
     private final Long id;
+    private final String criador;
     private final Piloto piloto;
     private final Aeronave aeronave;
     private final Aeroporto origem;
@@ -28,10 +31,11 @@ public class PlanoDeVoo {
     private final List<Trecho> trechos;
     private final Long versao;
 
-    private PlanoDeVoo(Long id, Piloto piloto, Aeronave aeronave, Aeroporto origem, Aeroporto destino,
+    private PlanoDeVoo(Long id, String criador, Piloto piloto, Aeronave aeronave, Aeroporto origem, Aeroporto destino,
                        LocalDateTime dataHoraPartida, SituacaoPlano situacao, List<Trecho> trechos,
                        Long versao) {
         this.id = id;
+        this.criador = (criador == null || criador.isBlank()) ? CRIADOR_PADRAO : criador.trim();
         this.piloto = Objects.requireNonNull(piloto, "piloto");
         this.aeronave = Objects.requireNonNull(aeronave, "aeronave");
         this.origem = Objects.requireNonNull(origem, "origem");
@@ -44,18 +48,29 @@ public class PlanoDeVoo {
 
     public static PlanoDeVoo criar(Piloto piloto, Aeronave aeronave, Aeroporto origem, Aeroporto destino,
                                    LocalDateTime dataHoraPartida) {
+        return criar(CRIADOR_PADRAO, piloto, aeronave, origem, destino, dataHoraPartida);
+    }
+
+    public static PlanoDeVoo criar(String criador, Piloto piloto, Aeronave aeronave, Aeroporto origem,
+                                   Aeroporto destino, LocalDateTime dataHoraPartida) {
         if (origem.equals(destino)) {
             throw new RegraDeNegocioException("ORIGEM_IGUAL_DESTINO",
                     "Origem e destino do plano não podem ser o mesmo aeroporto (" + origem + ").");
         }
-        return new PlanoDeVoo(null, piloto, aeronave, origem, destino, dataHoraPartida,
+        return new PlanoDeVoo(null, criador, piloto, aeronave, origem, destino, dataHoraPartida,
                 SituacaoPlano.EM_EDICAO, List.of(), null);
     }
 
     public static PlanoDeVoo reconstituir(Long id, Piloto piloto, Aeronave aeronave, Aeroporto origem, Aeroporto destino,
                                           LocalDateTime dataHoraPartida, SituacaoPlano situacao,
                                           List<Trecho> trechos, Long versao) {
-        return new PlanoDeVoo(id, piloto, aeronave, origem, destino, dataHoraPartida, situacao, trechos, versao);
+        return reconstituir(id, CRIADOR_PADRAO, piloto, aeronave, origem, destino, dataHoraPartida, situacao, trechos, versao);
+    }
+
+    public static PlanoDeVoo reconstituir(Long id, String criador, Piloto piloto, Aeronave aeronave,
+                                          Aeroporto origem, Aeroporto destino, LocalDateTime dataHoraPartida,
+                                          SituacaoPlano situacao, List<Trecho> trechos, Long versao) {
+        return new PlanoDeVoo(id, criador, piloto, aeronave, origem, destino, dataHoraPartida, situacao, trechos, versao);
     }
 
     public Trecho adicionarTrecho(Aerovia aerovia, Altitude altitude, LocalDateTime horarioEntrada, Pouso pouso) {
@@ -296,6 +311,7 @@ public class PlanoDeVoo {
     }
 
     public Long getId() { return id; }
+    public String getCriador() { return criador; }
     public Piloto getPiloto() { return piloto; }
     public Aeronave getAeronave() { return aeronave; }
     public Aeroporto getOrigem() { return origem; }

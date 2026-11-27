@@ -2,6 +2,7 @@ package br.pucrs.projarc.gestaoplanosvoo.infrastructure.api;
 
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.request.CriarPlanoRequest;
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.request.TrechoRequest;
+import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.OutboxStatusResponse;
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.PlanoResponse;
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.PlanoResumoResponse;
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.ResultadoValidacaoResponse;
@@ -14,6 +15,7 @@ import br.pucrs.projarc.gestaoplanosvoo.application.usecases.EditarPercursoUseCa
 import br.pucrs.projarc.gestaoplanosvoo.application.usecases.ListarPlanosUseCase;
 import br.pucrs.projarc.gestaoplanosvoo.application.usecases.ValidarPlanoUseCase;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.SituacaoPlano;
+import br.pucrs.projarc.gestaoplanosvoo.infrastructure.messaging.ConsultarOutboxService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,11 +50,13 @@ public class PlanoDeVooController {
     private final ConsultarPlanoUseCase consultarPlano;
     private final ListarPlanosUseCase listarPlanos;
     private final AbandonarPlanoUseCase abandonarPlano;
+    private final ConsultarOutboxService consultarOutbox;
 
     public PlanoDeVooController(CriarPlanoUseCase criarPlano, EditarPercursoUseCase editarPercurso,
                                 ValidarPlanoUseCase validarPlano, AprovarPlanoUseCase aprovarPlano,
                                 CancelarPlanoUseCase cancelarPlano, ConsultarPlanoUseCase consultarPlano,
-                                ListarPlanosUseCase listarPlanos, AbandonarPlanoUseCase abandonarPlano) {
+                                ListarPlanosUseCase listarPlanos, AbandonarPlanoUseCase abandonarPlano,
+                                ConsultarOutboxService consultarOutbox) {
         this.criarPlano = criarPlano;
         this.editarPercurso = editarPercurso;
         this.validarPlano = validarPlano;
@@ -60,6 +65,7 @@ public class PlanoDeVooController {
         this.consultarPlano = consultarPlano;
         this.listarPlanos = listarPlanos;
         this.abandonarPlano = abandonarPlano;
+        this.consultarOutbox = consultarOutbox;
     }
 
     @PostMapping
@@ -67,10 +73,18 @@ public class PlanoDeVooController {
     @ApiResponse(responseCode = "201", description = "Plano criado")
     @ApiResponse(responseCode = "404", description = "Piloto, aeronave ou aeroporto inexistente")
     @ApiResponse(responseCode = "422", description = "Origem igual ao destino")
-    public ResponseEntity<PlanoResponse> criar(@Valid @RequestBody CriarPlanoRequest req) {
-        PlanoResponse plano = criarPlano.executar(req);
+    public ResponseEntity<PlanoResponse> criar(
+            @Valid @RequestBody CriarPlanoRequest req,
+            @RequestHeader(value = "X-Usuario", required = false) String usuarioHeader) {
+        PlanoResponse plano = criarPlano.executar(req, usuarioHeader);
         URI local = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(plano.id()).toUri();
         return ResponseEntity.created(local).body(plano);
+    }
+
+    @GetMapping("/outbox")
+    @Operation(summary = "Consultar fila local de publicação de aprovações (Outbox Transacional)")
+    public List<OutboxStatusResponse> listarOutbox() {
+        return consultarOutbox.listar();
     }
 
     @GetMapping

@@ -14,6 +14,15 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:planosvoo}
+    password: ${RABBITMQ_PASSWORD:planosvoo}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 
 server:
   port: ${PORT:8081}
@@ -41,3 +50,7 @@ app:
     base-url: ${CADASTRO_MALHA_URL:http://cadastromalha}
     connect-timeout-ms: ${CADASTRO_CONNECT_TIMEOUT_MS:2000}
     read-timeout-ms: ${CADASTRO_READ_TIMEOUT_MS:3000}
+  outbox:
+    scheduler-enabled: ${OUTBOX_SCHEDULER_ENABLED:true}
+    intervalo-ms: ${OUTBOX_INTERVALO_MS:2000}
+    confirm-timeout-ms: ${OUTBOX_CONFIRM_TIMEOUT_MS:3000}

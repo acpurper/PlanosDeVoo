@@ -29,13 +29,19 @@ public class CriarPlanoUseCase {
 
     @Transactional
     public PlanoResponse executar(CriarPlanoRequest req) {
+        return executar(req, null);
+    }
+
+    @Transactional
+    public PlanoResponse executar(CriarPlanoRequest req, String usuarioHeader) {
         Piloto piloto = frotaPilotos.buscarPiloto(req.pilotoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Piloto " + req.pilotoId() + " não encontrado."));
         Aeronave aeronave = frotaPilotos.buscarAeronave(req.aeronave())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aeronave " + req.aeronave() + " não encontrada."));
         Aeroporto origem = aeroporto(req.origem());
         Aeroporto destino = aeroporto(req.destino());
-        PlanoDeVoo plano = PlanoDeVoo.criar(piloto, aeronave, origem, destino, req.dataHoraPartida());
+        String criador = (req.criador() != null && !req.criador().isBlank()) ? req.criador() : usuarioHeader;
+        PlanoDeVoo plano = PlanoDeVoo.criar(criador, piloto, aeronave, origem, destino, req.dataHoraPartida());
         return PlanoResponse.de(planos.salvar(plano));
     }
 

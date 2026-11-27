@@ -491,3 +491,32 @@ arquitetura interna em camadas (`domain`, `application`, `infrastructure`) idên
   de uso); falhas de rede, timeout, `5xx` ou ausência de instância no Eureka lançam
   `ServicoExternoIndisponivelException` (`503 SERVICO_INDISPONIVEL`), impedindo aprovações com dados
   indisponíveis.
+
+## M3. Etapa 4: registro assíncrono de aprovações com Outbox Transacional e RabbitMQ
+
+**Decisão.** Criado o microsserviço independente `servicos/registro-aprovacoes` (`spring.application.name: registroaprovacoes`,
+porta `8083`, banco próprio `registroaprovacoes`) e implementado o padrão **Transactional Outbox** no produtor
+(`gestaoplanosvoo`).
+
+- **Momento exato da produção:** somente `AprovarPlanoUseCase` invoca `PublicadorAprovacaoPort`, dentro da
+  mesma transação local (`@Transactional`) que muda o plano para `APROVADO` e grava suas reservas. Rascunhos,
+  validações (`UC06`) e tentativas de aprovação com violação (`422`) ou conflito (`409`) não geram linhas no
+  outbox.
+- **Publicação recuperável (Outbox + Publisher Confirms):** `OutboxPublicadorAprovacaoAdapter` grava o
+  snapshot JSON na tabela `evento_aprovacao_outbox` com status `PENDENTE`. Se o RabbitMQ estiver fora do ar
+  ou a gestão cair logo após o commit, a aprovação permanece íntegra e a intenção de envio fica salva no
+  banco. O `OutboxRelayScheduler` lê itens `PENDENTE` / `FALHA_ENVIO`, envia com `DeliveryMode.PERSISTENT` e
+  exige confirmação explícita do broker (`publisher-confirm-type: correlated`). Só marca `PUBLICADO` após
+  `ACK` do RabbitMQ; em falha ou `NACK`, grava `FALHA_ENVIO`, incrementa `tentativas` e retenta nos ciclos
+  seguintes (observável em `GET /api/gestao/planos/outbox`).
+- **Consistência eventual e histórico imutável:** a aprovação é atômica localmente; o registro histórico no
+  `registro-aprovacoes` é eventualmente consistente. Um cancelamento futuro (`UC11`) libera as reservas na
+  gestão e não remove o registro histórico da aprovação (como visível já no plano 9 da carga inicial).
+- **Confirmação manual e idempotência no consumidor:** `AprovacaoRabbitConsumer` usa `ackMode = MANUAL` e só
+  executa `basicAck` após o commit no banco `registroaprovacoes`. Falhas de banco devolvem `basicNack` com
+  `requeue=true`; JSON inválido vai para a DLQ (`planos.aprovacoes.registro.dlq`, `requeue=false`). O
+  `eventoId` é determinístico por `planoId` (`UUID.nameUUIDFromBytes`) e o banco possui `UNIQUE (evento_id)`
+  e `UNIQUE (plano_id)`, evitando duplicatas em reentregas ou reinicializações.
+- **Identificação do criador:** como o T1 não previa login, `PlanoDeVoo` e `CriarPlanoRequest` passaram a
+  aceitar opcionalmente o campo `criador` (ou cabeçalho `X-Usuario`, com padrão `"nao-informado"`), mantendo
+  100% de compatibilidade com as requisições anteriores e incluindo o criador na mensagem de aprovação.

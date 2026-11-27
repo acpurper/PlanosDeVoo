@@ -14,6 +14,8 @@
 
 @gateway = http://localhost:8080
 @host = {{gateway}}/api/gestao
+@cadastro = {{gateway}}/api/cadastro
+@registro = {{gateway}}/api/registro
 
 ############################################################################
 # 0. Situação inicial
@@ -446,3 +448,83 @@ POST {{host}}/planos/2/abandono
 
 ### Aparece na listagem de abandonados, junto com o plano 8 da carga inicial
 GET {{host}}/planos?situacao=ABANDONADO
+
+############################################################################
+# PARTE 2 — Microsserviços, Descoberta, HTTP Síncrono e RabbitMQ/Outbox
+############################################################################
+
+### P2.1 Descoberta no Eureka e rotas ativas no API Gateway
+GET http://localhost:8761/eureka/apps
+Accept: application/json
+
+###
+GET {{gateway}}/actuator/gateway/routes
+
+### P2.2 Microsserviço de Cadastro da Malha (/api/cadastro -> lb://cadastromalha)
+GET {{cadastro}}/aeroportos
+
+### Consultar vagas cadastradas de POA
+GET {{cadastro}}/aeroportos/POA/vagas
+
+### Filtrar aerovias por origem e destino
+GET {{cadastro}}/aerovias?origem=POA&destino=GRU
+
+### Cadastrar novo aeroporto (GIG) e nova aerovia (R9) via Gateway
+POST {{cadastro}}/aeroportos
+Content-Type: application/json
+
+{ "codigo": "GIG", "nome": "Aeroporto Internacional do Galeão — Rio de Janeiro", "quantidadeVagas": 20 }
+
+###
+POST {{cadastro}}/aerovias
+Content-Type: application/json
+
+{ "id": "R9", "origem": "GRU", "destino": "GIG", "distanciaKm": 358 }
+
+### Tentativa de duplicar aerovia -> 409 RECURSO_DUPLICADO
+POST {{cadastro}}/aerovias
+Content-Type: application/json
+
+{ "id": "R9", "origem": "GRU", "destino": "GIG", "distanciaKm": 358 }
+
+### P2.3 Criar, validar e aprovar plano usando o novo aeroporto GIG e aerovia R9 (integração HTTP)
+# @name planoGig
+POST {{host}}/planos
+Content-Type: application/json
+X-Usuario: maria.melloni
+
+{ "pilotoId": 1, "aeronave": "PR-AZA", "origem": "GRU", "destino": "GIG", "dataHoraPartida": "2026-12-01T15:00" }
+
+###
+POST {{host}}/planos/{{planoGig.response.body.id}}/trechos
+Content-Type: application/json
+
+{ "aerovia": "R9", "altitudePes": 31000, "horarioEntrada": "2026-12-01T15:00",
+  "pouso": { "vaga": 1, "permanenciaMin": 45 } }
+
+### Validar apenas NÃO cria registro histórico (consultar /aprovacoes/{id} deve dar 404)
+POST {{host}}/planos/{{planoGig.response.body.id}}/validacao
+
+###
+GET {{registro}}/aprovacoes/{{planoGig.response.body.id}}
+
+### Aprovar plano -> grava reservas locais + evento no Outbox Transacional -> publica no RabbitMQ
+POST {{host}}/planos/{{planoGig.response.body.id}}/aprovacao
+
+### Verificar status de publicação no Outbox da gestão (status = PUBLICADO após ACK do RabbitMQ)
+GET {{host}}/planos/outbox
+
+### Consultar histórico imutável no microsserviço registro-aprovacoes (/api/registro -> lb://registroaprovacoes)
+GET {{registro}}/aprovacoes
+
+###
+GET {{registro}}/aprovacoes/{{planoGig.response.body.id}}
+
+### P2.4 Cancelar o plano na gestão libera reservas, mas PRESERVA o registro histórico da aprovação
+POST {{host}}/planos/{{planoGig.response.body.id}}/cancelamento
+
+### Continua registrado no histórico de aprovações (mesmo como o plano 9 da carga inicial)
+GET {{registro}}/aprovacoes/{{planoGig.response.body.id}}
+
+###
+GET {{registro}}/aprovacoes/9

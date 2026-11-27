@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Plano com percurso, horários calculados, situação e reservas. */
-public record PlanoResponse(Long id, String situacao, PilotoResponse piloto, AeronaveResponse aeronave,
+public record PlanoResponse(Long id, String situacao, String criador, PilotoResponse piloto, AeronaveResponse aeronave,
                             String origem, String destino, LocalDateTime dataHoraPartida,
                             @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime chegadaPrevista,
                             List<TrechoResponse> trechos, List<ReservaResponse> reservas) {
@@ -58,7 +58,7 @@ public record PlanoResponse(Long id, String situacao, PilotoResponse piloto, Aer
                     acumuladas.get(i), inicios(t.slots(vel))));
         }
         LocalDateTime chegadaPrevista = p.getTrechos().isEmpty() ? null : p.getTrechos().getLast().horarioChegada(vel);
-        return new PlanoResponse(p.getId(), p.getSituacao().name(),
+        return new PlanoResponse(p.getId(), p.getSituacao().name(), p.getCriador(),
                 new PilotoResponse(p.getPiloto().getId(), p.getPiloto().getNome()),
                 new AeronaveResponse(a.getPrefixo(), a.categoria(), vel, a.getAutonomiaKm(), a.autonomiaSegura()),
                 p.getOrigem().getCodigo(), p.getDestino().getCodigo(), p.getDataHoraPartida(), chegadaPrevista,

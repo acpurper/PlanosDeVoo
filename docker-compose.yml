@@ -17,5 +17,23 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: planosvoo-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: planosvoo
+      RABBITMQ_DEFAULT_PASS: planosvoo
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   pgdata:
+  rabbitmqdata:

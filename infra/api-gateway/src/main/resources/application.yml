@@ -37,6 +37,17 @@ spring:
                     name: cadastromalha
                     fallbackUri: forward:/fallback/cadastromalha
 
+            - id: registro-aprovacoes
+              uri: lb://registroaprovacoes
+              predicates:
+                - Path=/api/registro/**
+              filters:
+                - StripPrefix=2
+                - name: CircuitBreaker
+                  args:
+                    name: registroaprovacoes
+                    fallbackUri: forward:/fallback/registroaprovacoes
+
 eureka:
   client:
     service-url:

@@ -1,23 +1,41 @@
 @startuml
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
 
-UpdateElementStyle("person", $bgColor="#4A148C", $fontColor="#ffffff", $borderColor="#311B92")
-UpdateElementStyle("external_system", $bgColor="#9E9E9E", $fontColor="#ffffff", $borderColor="#616161")
-UpdateElementStyle("container", $bgColor="#7B1FA2", $fontColor="#ffffff", $borderColor="#4A148C")
-UpdateElementStyle("containerDb", $bgColor="#311B92", $fontColor="#ffffff", $borderColor="#1A237E")
-UpdateRelStyle($lineColor="#6A1B9A", $textColor="#4A148C")
-
 Person(operador, "Operador de Voo", "Usuário do sistema")
+System_Ext(cliente, "Cliente HTTP", "REST Client (docs/demo.http), curl, Postman ou aplicação externa")
 
-' Correção: o cliente fica FORA da fronteira do sistema; o escopo do trabalho é só o backend.
-System_Ext(cliente, "Cliente HTTP / Swagger UI", "Swagger UI servido pela API, VS Code REST Client (docs/demo.http), curl ou Postman")
+System_Boundary(c1, "Plataforma de Gestão de Planos de Voo") {
+    Container(gateway, "API Gateway", "Spring Cloud Gateway :8080", "Ponto único de entrada externo (/api/gestao, /api/cadastro, /api/registro), StripPrefix e CircuitBreaker.")
+    Container(eureka, "Eureka Server", "Spring Cloud Netflix Eureka :8761", "Catálogo de registro e descoberta de instâncias (não transporta tráfego de negócio).")
 
-System_Boundary(c1, "Sistema de Gestão de Planos de Voo") {
-    Container(api, "Backend API", "Java 21 / Spring Boot 3.5", "API REST (UC01 a UC11), validação de domínio, controle transacional das reservas e documentação OpenAPI.")
-    ContainerDb(db, "Banco de Dados Relacional", "PostgreSQL 16 (Docker Compose)", "Malha, vagas, frota, pilotos, planos, trechos e reservas por slot com restrições UNIQUE. Esquema e carga pelo Flyway.")
+    Container(gestao, "Gestão de Planos", "Spring Boot 3.5 :8081", "Pilotos, aeronaves, planos, validação, reservas atômicas e publicação via Outbox Transacional.")
+    Container(cadastro, "Cadastro da Malha", "Spring Boot 3.5 :8082", "Cadastro mestre e consulta de aeroportos, vagas e aerovias imutáveis.")
+    Container(registro, "Registro de Aprovações", "Spring Boot 3.5 :8083", "Consumidor idempotente e API REST de consulta histórica de planos aprovados.")
+
+    ContainerQueue(rabbit, "RabbitMQ", "RabbitMQ 3.13 :5672 / :15672", "Exchange durável planos.aprovacoes.exchange, fila durável e DLQ.")
+
+    ContainerDb(dbGestao, "Banco da Gestão", "PostgreSQL 16 (planosvoo)", "Pilotos, aeronaves, planos, trechos, reservas por slot e tabela evento_aprovacao_outbox.")
+    ContainerDb(dbCadastro, "Banco do Cadastro", "PostgreSQL 16 (cadastromalha)", "Aeroportos, vagas numeradas e aerovias.")
+    ContainerDb(dbRegistro, "Banco do Registro", "PostgreSQL 16 (registroaprovacoes)", "Snapshots históricos imutáveis de aprovações.")
 }
 
 Rel(operador, cliente, "Usa")
-Rel(cliente, api, "Requisições REST", "JSON / HTTP :8080")
-Rel(api, db, "Lê e grava dados e reservas", "JDBC / JPA :5432")
+Rel(cliente, gateway, "Requisições REST", "HTTP/JSON :8080")
+
+Rel(gateway, gestao, "Encaminha /api/gestao/**", "HTTP lb://gestaoplanosvoo")
+Rel(gateway, cadastro, "Encaminha /api/cadastro/**", "HTTP lb://cadastromalha")
+Rel(gateway, registro, "Encaminha /api/registro/**", "HTTP lb://registroaprovacoes")
+
+Rel(gestao, cadastro, "Consulta aeroportos, vagas e aerovias", "HTTP/JSON síncrono lb://cadastromalha")
+Rel(gestao, rabbit, "Publica PlanoAprovadoEvento (Publisher Confirms)", "AMQP :5672")
+Rel(rabbit, registro, "Entrega mensagens persistentes (Manual ACK)", "AMQP :5672")
+
+Rel(gestao, dbGestao, "Transação local (plano + reservas + outbox)", "JDBC/JPA")
+Rel(cadastro, dbCadastro, "Persiste malha aérea", "JDBC/JPA")
+Rel(registro, dbRegistro, "Persiste histórico idempotente", "JDBC/JPA")
+
+Rel_Back(eureka, gateway, "Registra-se e descobre instâncias", "HTTP :8761")
+Rel_Back(eureka, gestao, "Registra-se e descobre cadastromalha", "HTTP :8761")
+Rel_Back(eureka, cadastro, "Registra instância", "HTTP :8761")
+Rel_Back(eureka, registro, "Registra instância", "HTTP :8761")
 @enduml

@@ -28,6 +28,9 @@ public class PlanoVooEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "criador", nullable = false)
+    private String criador;
+
     @ManyToOne(optional = false)
     @JoinColumn(name = "piloto_id")
     private PilotoEntity piloto;
@@ -59,6 +62,8 @@ public class PlanoVooEntity {
     }
 
     public Long getId() { return id; }
+    public String getCriador() { return criador; }
+    public void setCriador(String criador) { this.criador = criador; }
     public PilotoEntity getPiloto() { return piloto; }
     public void setPiloto(PilotoEntity piloto) { this.piloto = piloto; }
     public AeronaveEntity getAeronave() { return aeronave; }

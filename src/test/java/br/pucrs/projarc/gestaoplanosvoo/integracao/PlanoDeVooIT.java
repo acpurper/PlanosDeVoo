@@ -47,7 +47,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @SuppressWarnings("unused") // campos e beans são usados pelo JUnit, Testcontainers e Spring
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"app.relogio-fixo=2026-11-01T00:00", "eureka.client.enabled=false"})
+        properties = {
+                "app.relogio-fixo=2026-11-01T00:00",
+                "eureka.client.enabled=false",
+                "app.outbox.scheduler-enabled=false"
+        })
 class PlanoDeVooIT {
 
     @Container

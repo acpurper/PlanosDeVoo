@@ -1,0 +1,44 @@
+server:
+  port: ${PORT:8083}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: registroaprovacoes
+  datasource:
+    url: ${REGISTRO_DB_URL:jdbc:postgresql://localhost:5432/registroaprovacoes}
+    username: ${REGISTRO_DB_USER:registroaprovacoes}
+    password: ${REGISTRO_DB_PASSWORD:registroaprovacoes}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:planosvoo}
+    password: ${RABBITMQ_PASSWORD:planosvoo}
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+        default-requeue-rejected: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
