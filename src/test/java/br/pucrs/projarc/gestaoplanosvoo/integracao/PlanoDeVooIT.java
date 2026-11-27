@@ -7,7 +7,9 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.Reserva;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.ReservaAerovia;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.ReservaVaga;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.ReservaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.infrastructure.http.CadastroMalhaStubServer;
 import br.pucrs.projarc.gestaoplanosvoo.infrastructure.persistence.adapters.ReservaRepositoryAdapter;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -49,6 +53,18 @@ class PlanoDeVooIT {
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
+
+    static final CadastroMalhaStubServer cadastroMalhaStub = new CadastroMalhaStubServer();
+
+    @DynamicPropertySource
+    static void configurarDescoberta(DynamicPropertyRegistry registry) {
+        registry.add("spring.cloud.discovery.client.simple.instances.cadastromalha[0].uri", cadastroMalhaStub::baseUrl);
+    }
+
+    @AfterAll
+    static void encerrarStub() {
+        cadastroMalhaStub.close();
+    }
 
     static volatile CyclicBarrier barreira;
 

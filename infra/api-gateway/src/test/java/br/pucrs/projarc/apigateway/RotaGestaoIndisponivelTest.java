@@ -13,7 +13,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "eureka.client.enabled=false",
-        "spring.cloud.discovery.client.simple.instances.gestaoplanosvoo[0].uri=http://localhost:1"
+        "spring.cloud.discovery.client.simple.instances.gestaoplanosvoo[0].uri=http://localhost:1",
+        "spring.cloud.discovery.client.simple.instances.cadastromalha[0].uri=http://localhost:1"
 })
 @AutoConfigureWebTestClient
 class RotaGestaoIndisponivelTest {
@@ -29,6 +30,17 @@ class RotaGestaoIndisponivelTest {
                 .expectBody()
                 .jsonPath("$.codigo").isEqualTo("SERVICO_INDISPONIVEL")
                 .jsonPath("$.servico").isEqualTo("gestaoplanosvoo")
+                .jsonPath("$.status").isEqualTo(503);
+    }
+
+    @Test
+    void cadastroForaDoArRespondeProblemDetail503() {
+        http.get().uri("/api/cadastro/aeroportos")
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+                .expectBody()
+                .jsonPath("$.codigo").isEqualTo("SERVICO_INDISPONIVEL")
+                .jsonPath("$.servico").isEqualTo("cadastromalha")
                 .jsonPath("$.status").isEqualTo(503);
     }
 

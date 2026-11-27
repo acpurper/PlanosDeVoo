@@ -381,6 +381,24 @@ a porta de reservas diretamente.
 
 # Parte 2 — Evolução para microsserviços
 
+## M0. Etapa 1: desacoplamento do monólito e introdução de contratos explícitos
+
+**Diagnóstico dos acoplamentos anteriores:**
+1. `MalhaRepositoryPort` misturava dois contextos com ciclos de vida distintos: a **rede aérea** (aeroportos,
+   vagas e aerovias, que migram para outro serviço) e a **frota/pilotos** (que permanecem locais).
+2. As entidades `PlanoVooEntity`, `TrechoEntity`, `ReservaAeroviaEntity` e `ReservaVagaEntity` mantinham
+   `@ManyToOne` e chaves estrangeiras SQL para `aeroporto`, `aerovia` e `vaga`.
+3. `AprovarPlanoUseCase` não possuía ponto explícito para comunicar aprovações efetivadas.
+
+**Decisão:**
+- Divisão de `MalhaRepositoryPort` em `MalhaAereaPort` (rede aérea) e `FrotaPilotosRepositoryPort` (pilotos
+  e aeronaves locais).
+- Remoção das chaves estrangeiras e dos `@ManyToOne` para a malha em `V4__desacoplar_referencias_malha.sql`:
+  `plano_voo`, `trecho`, `reserva_aerovia` e `reserva_vaga` passam a guardar identificadores lógicos
+  (`origem`, `destino`, `aerovia_id`, `aeroporto_codigo`, `vaga_numero`), preservando `UNIQUE (aeroporto_codigo, vaga_numero, slot_inicio)`.
+- Introdução de `PublicadorAprovacaoPort` e do snapshot imutável `PlanoAprovadoEvento`, acionado dentro do
+  `@Transactional` de `AprovarPlanoUseCase`.
+
 ## M1. Etapa 2: infraestrutura ao redor do monólito (Eureka + API Gateway)
 
 **Decisão.** Dois projetos Spring Boot novos, separados do monólito, em `infra/`:
@@ -453,3 +471,23 @@ ficariam numa rede interna.
 - *Mover o monólito para um subdiretório e criar um POM agregador.* Descartado nesta etapa para não
   deslocar o código da Parte 1; cada aplicação tem seu próprio `pom.xml` e é construída com o mesmo
   Maven Wrapper (`./mvnw -f <projeto>/pom.xml`).
+
+## M2. Etapa 3: extração do microsserviço de cadastro da rede aérea
+
+**Decisão.** Criado o microsserviço independente `servicos/cadastro-malha` (`spring.application.name: cadastromalha`,
+porta `8082`), com banco PostgreSQL próprio (`cadastromalha`, isolado em `infra/postgres/init-databases.sql`) e
+arquitetura interna em camadas (`domain`, `application`, `infrastructure`) idêntica à gestão de planos.
+
+- **Propriedade dos dados:** a existência de aeroportos, vagas numeradas e aerovias pertence exclusivamente
+  ao `cadastro-malha`. Na gestão de planos, `V5__remover_tabelas_malha.sql` remove as tabelas `aerovia`,
+  `vaga` e `aeroporto`; as reservas de ocupação (`reserva_aerovia` e `reserva_vaga`) permanecem locais na
+  gestão.
+- **Carga inicial idempotente:** `DadosIniciaisMalhaRunner` popula POA (41 vagas), FLN (16), CWB (26),
+  GRU (115) e R1–R8 na primeira inicialização somente quando o banco do cadastro está vazio, sem duplicar
+  nem sobrescrever recursos incluídos via `POST /aeroportos` e `POST /aerovias`.
+- **Integração HTTP síncrona:** `MalhaAereaHttpAdapter` implementa `MalhaAereaPort` usando `RestClient` com
+  `@LoadBalanced` via Eureka (`http://cadastromalha`) e timeouts explícitos (`connect-timeout: 2s`,
+  `read-timeout: 3s`). Respostas `404` do cadastro viram `Optional.empty()` (`404 NAO_ENCONTRADO` nos casos
+  de uso); falhas de rede, timeout, `5xx` ou ausência de instância no Eureka lançam
+  `ServicoExternoIndisponivelException` (`503 SERVICO_INDISPONIVEL`), impedindo aprovações com dados
+  indisponíveis.

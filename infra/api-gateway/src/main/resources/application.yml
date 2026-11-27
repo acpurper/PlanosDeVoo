@@ -26,6 +26,17 @@ spring:
                     name: gestaoplanosvoo
                     fallbackUri: forward:/fallback/gestaoplanosvoo
 
+            - id: cadastro-malha
+              uri: lb://cadastromalha
+              predicates:
+                - Path=/api/cadastro/**
+              filters:
+                - StripPrefix=2
+                - name: CircuitBreaker
+                  args:
+                    name: cadastromalha
+                    fallbackUri: forward:/fallback/cadastromalha
+
 eureka:
   client:
     service-url:

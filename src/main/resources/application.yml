@@ -37,3 +37,7 @@ springdoc:
 app:
   data-referencia: 2026-12-01
   relogio-fixo: ${APP_RELOGIO_FIXO:}
+  cadastro-malha:
+    base-url: ${CADASTRO_MALHA_URL:http://cadastromalha}
+    connect-timeout-ms: ${CADASTRO_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${CADASTRO_READ_TIMEOUT_MS:3000}
