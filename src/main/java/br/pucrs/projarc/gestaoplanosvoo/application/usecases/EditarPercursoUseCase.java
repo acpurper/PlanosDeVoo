@@ -9,7 +9,7 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.model.Altitude;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.PlanoDeVoo;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.Pouso;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.Vaga;
-import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.PlanoDeVooRepositoryPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class EditarPercursoUseCase {
 
     private final PlanoDeVooRepositoryPort planos;
-    private final MalhaRepositoryPort malha;
+    private final MalhaAereaPort malha;
 
-    public EditarPercursoUseCase(PlanoDeVooRepositoryPort planos, MalhaRepositoryPort malha) {
+    public EditarPercursoUseCase(PlanoDeVooRepositoryPort planos, MalhaAereaPort malha) {
         this.planos = planos;
         this.malha = malha;
     }

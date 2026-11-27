@@ -5,21 +5,23 @@ import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.AeroportoRespon
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.AeroviaResponse;
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.PilotoResponse;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.RecursoNaoEncontradoException;
-import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.FrotaPilotosRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** UC01: consulta da rede aérea (aeroportos e aerovias) e dos recursos (pilotos e aeronaves). */
 @Service
 @Transactional(readOnly = true)
 public class ConsultarMalhaUseCase {
 
-    private final MalhaRepositoryPort malha;
+    private final MalhaAereaPort malha;
+    private final FrotaPilotosRepositoryPort frotaPilotos;
 
-    public ConsultarMalhaUseCase(MalhaRepositoryPort malha) {
+    public ConsultarMalhaUseCase(MalhaAereaPort malha, FrotaPilotosRepositoryPort frotaPilotos) {
         this.malha = malha;
+        this.frotaPilotos = frotaPilotos;
     }
 
     public List<AeroportoResponse> aeroportos() {
@@ -41,15 +43,15 @@ public class ConsultarMalhaUseCase {
     }
 
     public List<PilotoResponse> pilotos() {
-        return malha.listarPilotos().stream().map(PilotoResponse::de).toList();
+        return frotaPilotos.listarPilotos().stream().map(PilotoResponse::de).toList();
     }
 
     public List<AeronaveDetalheResponse> aeronaves() {
-        return malha.listarAeronaves().stream().map(AeronaveDetalheResponse::de).toList();
+        return frotaPilotos.listarAeronaves().stream().map(AeronaveDetalheResponse::de).toList();
     }
 
     public AeronaveDetalheResponse aeronave(String prefixo) {
-        return malha.buscarAeronave(prefixo).map(AeronaveDetalheResponse::de)
+        return frotaPilotos.buscarAeronave(prefixo).map(AeronaveDetalheResponse::de)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aeronave " + prefixo + " não encontrada."));
     }
 }

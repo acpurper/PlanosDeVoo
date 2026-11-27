@@ -36,13 +36,11 @@ public class PlanoVooEntity {
     @JoinColumn(name = "aeronave_prefixo")
     private AeronaveEntity aeronave;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "origem")
-    private AeroportoEntity origem;
+    @Column(name = "origem", nullable = false)
+    private String origemCodigo;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "destino")
-    private AeroportoEntity destino;
+    @Column(name = "destino", nullable = false)
+    private String destinoCodigo;
 
     @Column(name = "data_hora_partida")
     private LocalDateTime dataHoraPartida;
@@ -50,7 +48,6 @@ public class PlanoVooEntity {
     @Enumerated(EnumType.STRING)
     private SituacaoPlano situacao;
 
-    /** Lock otimista: duas edições simultâneas do mesmo plano não se sobrescrevem. */
     @Version
     private Long versao;
 
@@ -66,10 +63,10 @@ public class PlanoVooEntity {
     public void setPiloto(PilotoEntity piloto) { this.piloto = piloto; }
     public AeronaveEntity getAeronave() { return aeronave; }
     public void setAeronave(AeronaveEntity aeronave) { this.aeronave = aeronave; }
-    public AeroportoEntity getOrigem() { return origem; }
-    public void setOrigem(AeroportoEntity origem) { this.origem = origem; }
-    public AeroportoEntity getDestino() { return destino; }
-    public void setDestino(AeroportoEntity destino) { this.destino = destino; }
+    public String getOrigemCodigo() { return origemCodigo; }
+    public void setOrigemCodigo(String origemCodigo) { this.origemCodigo = origemCodigo; }
+    public String getDestinoCodigo() { return destinoCodigo; }
+    public void setDestinoCodigo(String destinoCodigo) { this.destinoCodigo = destinoCodigo; }
     public LocalDateTime getDataHoraPartida() { return dataHoraPartida; }
     public void setDataHoraPartida(LocalDateTime dataHoraPartida) { this.dataHoraPartida = dataHoraPartida; }
     public SituacaoPlano getSituacao() { return situacao; }

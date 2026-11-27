@@ -25,9 +25,8 @@ public class TrechoEntity {
 
     private int ordem;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "aerovia_id")
-    private AeroviaEntity aerovia;
+    @Column(name = "aerovia_id", nullable = false)
+    private String aeroviaId;
 
     @Column(name = "altitude_pes")
     private int altitudePes;
@@ -35,10 +34,14 @@ public class TrechoEntity {
     @Column(name = "horario_entrada")
     private LocalDateTime horarioEntrada;
 
-    /** Nulo quando o trecho termina em sobrevoo. */
-    @ManyToOne
-    @JoinColumn(name = "pouso_vaga_id")
-    private VagaEntity pousoVaga;
+    @Column(name = "pouso_vaga_id")
+    private Long pousoVagaId;
+
+    @Column(name = "pouso_aeroporto_codigo")
+    private String pousoAeroportoCodigo;
+
+    @Column(name = "pouso_vaga_numero")
+    private Integer pousoVagaNumero;
 
     @Column(name = "pouso_permanencia_min")
     private Integer pousoPermanenciaMin;
@@ -46,21 +49,26 @@ public class TrechoEntity {
     protected TrechoEntity() {
     }
 
-    public TrechoEntity(PlanoVooEntity plano, int ordem, AeroviaEntity aerovia, int altitudePes,
-                        LocalDateTime horarioEntrada, VagaEntity pousoVaga, Integer pousoPermanenciaMin) {
+    public TrechoEntity(PlanoVooEntity plano, int ordem, String aeroviaId, int altitudePes,
+                        LocalDateTime horarioEntrada, Long pousoVagaId, String pousoAeroportoCodigo,
+                        Integer pousoVagaNumero, Integer pousoPermanenciaMin) {
         this.plano = plano;
         this.ordem = ordem;
-        this.aerovia = aerovia;
+        this.aeroviaId = aeroviaId;
         this.altitudePes = altitudePes;
         this.horarioEntrada = horarioEntrada;
-        this.pousoVaga = pousoVaga;
+        this.pousoVagaId = pousoVagaId;
+        this.pousoAeroportoCodigo = pousoAeroportoCodigo;
+        this.pousoVagaNumero = pousoVagaNumero;
         this.pousoPermanenciaMin = pousoPermanenciaMin;
     }
 
     public int getOrdem() { return ordem; }
-    public AeroviaEntity getAerovia() { return aerovia; }
+    public String getAeroviaId() { return aeroviaId; }
     public int getAltitudePes() { return altitudePes; }
     public LocalDateTime getHorarioEntrada() { return horarioEntrada; }
-    public VagaEntity getPousoVaga() { return pousoVaga; }
+    public Long getPousoVagaId() { return pousoVagaId; }
+    public String getPousoAeroportoCodigo() { return pousoAeroportoCodigo; }
+    public Integer getPousoVagaNumero() { return pousoVagaNumero; }
     public Integer getPousoPermanenciaMin() { return pousoPermanenciaMin; }
 }

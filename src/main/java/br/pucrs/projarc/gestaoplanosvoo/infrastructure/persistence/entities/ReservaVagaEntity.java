@@ -5,13 +5,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 
-/** Uma linha por (vaga, slot); a restrição UNIQUE do banco impede reserva dupla. */
 @Entity
 @Table(name = "reserva_vaga")
 public class ReservaVagaEntity {
@@ -23,9 +20,14 @@ public class ReservaVagaEntity {
     @Column(name = "plano_id")
     private Long planoId;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "vaga_id")
-    private VagaEntity vaga;
+    @Column(name = "vaga_id")
+    private Long vagaId;
+
+    @Column(name = "aeroporto_codigo", nullable = false)
+    private String aeroportoCodigo;
+
+    @Column(name = "vaga_numero", nullable = false)
+    private int vagaNumero;
 
     @Column(name = "slot_inicio")
     private LocalDateTime slotInicio;
@@ -33,14 +35,18 @@ public class ReservaVagaEntity {
     protected ReservaVagaEntity() {
     }
 
-    public ReservaVagaEntity(Long planoId, VagaEntity vaga, LocalDateTime slotInicio) {
+    public ReservaVagaEntity(Long planoId, Long vagaId, String aeroportoCodigo, int vagaNumero, LocalDateTime slotInicio) {
         this.planoId = planoId;
-        this.vaga = vaga;
+        this.vagaId = vagaId;
+        this.aeroportoCodigo = aeroportoCodigo;
+        this.vagaNumero = vagaNumero;
         this.slotInicio = slotInicio;
     }
 
     public Long getId() { return id; }
     public Long getPlanoId() { return planoId; }
-    public VagaEntity getVaga() { return vaga; }
+    public Long getVagaId() { return vagaId; }
+    public String getAeroportoCodigo() { return aeroportoCodigo; }
+    public int getVagaNumero() { return vagaNumero; }
     public LocalDateTime getSlotInicio() { return slotInicio; }
 }

@@ -7,7 +7,7 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.model.Aeroporto;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.SlotHorario;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.Vaga;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.ReservaVaga;
-import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.service.GestaoReservas;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +22,10 @@ import java.util.stream.Collectors;
 @Service
 public class ConsultarVagasLivresUseCase {
 
-    private final MalhaRepositoryPort malha;
+    private final MalhaAereaPort malha;
     private final GestaoReservas reservas;
 
-    public ConsultarVagasLivresUseCase(MalhaRepositoryPort malha, GestaoReservas reservas) {
+    public ConsultarVagasLivresUseCase(MalhaAereaPort malha, GestaoReservas reservas) {
         this.malha = malha;
         this.reservas = reservas;
     }

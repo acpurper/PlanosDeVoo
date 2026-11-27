@@ -7,7 +7,8 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.model.Aeroporto;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.Piloto;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.PlanoDeVoo;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.aeronave.Aeronave;
-import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.FrotaPilotosRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.PlanoDeVooRepositoryPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,19 +16,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CriarPlanoUseCase {
 
-    private final MalhaRepositoryPort malha;
+    private final MalhaAereaPort malha;
+    private final FrotaPilotosRepositoryPort frotaPilotos;
     private final PlanoDeVooRepositoryPort planos;
 
-    public CriarPlanoUseCase(MalhaRepositoryPort malha, PlanoDeVooRepositoryPort planos) {
+    public CriarPlanoUseCase(MalhaAereaPort malha, FrotaPilotosRepositoryPort frotaPilotos,
+                             PlanoDeVooRepositoryPort planos) {
         this.malha = malha;
+        this.frotaPilotos = frotaPilotos;
         this.planos = planos;
     }
 
     @Transactional
     public PlanoResponse executar(CriarPlanoRequest req) {
-        Piloto piloto = malha.buscarPiloto(req.pilotoId())
+        Piloto piloto = frotaPilotos.buscarPiloto(req.pilotoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Piloto " + req.pilotoId() + " não encontrado."));
-        Aeronave aeronave = malha.buscarAeronave(req.aeronave())
+        Aeronave aeronave = frotaPilotos.buscarAeronave(req.aeronave())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aeronave " + req.aeronave() + " não encontrada."));
         Aeroporto origem = aeroporto(req.origem());
         Aeroporto destino = aeroporto(req.destino());

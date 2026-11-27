@@ -2,27 +2,31 @@ package br.pucrs.projarc.gestaoplanosvoo.application.usecases;
 
 import br.pucrs.projarc.gestaoplanosvoo.application.dto.response.PlanoResponse;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.RecursoNaoEncontradoException;
+import br.pucrs.projarc.gestaoplanosvoo.domain.model.PlanoAprovadoEvento;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.PlanoDeVoo;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.PlanoDeVooRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.PublicadorAprovacaoPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.service.GestaoReservas;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * UC07: aprova o plano e reserva os recursos.
- *
- * <p>O serviço de reservas é recebido por injeção de dependência no construtor, pela interface
- * {@link GestaoReservas}. O caso de uso não depende de outro caso de uso nem do repositório de reservas.
- */
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 @Service
 public class AprovarPlanoUseCase {
 
     private final PlanoDeVooRepositoryPort planos;
     private final GestaoReservas reservas;
+    private final PublicadorAprovacaoPort publicadorAprovacao;
+    private final Clock clock;
 
-    public AprovarPlanoUseCase(PlanoDeVooRepositoryPort planos, GestaoReservas reservas) {
+    public AprovarPlanoUseCase(PlanoDeVooRepositoryPort planos, GestaoReservas reservas,
+                               PublicadorAprovacaoPort publicadorAprovacao, Clock clock) {
         this.planos = planos;
         this.reservas = reservas;
+        this.publicadorAprovacao = publicadorAprovacao;
+        this.clock = clock;
     }
 
     @Transactional
@@ -32,9 +36,10 @@ public class AprovarPlanoUseCase {
 
         // Revalida com a ocupação do momento; lança PlanoInvalidoException (422) se houver violações.
         plano.aprovar(reservas);
-        planos.salvar(plano);
-        reservas.reservar(plano);
+        PlanoDeVoo salvo = planos.salvar(plano);
+        reservas.reservar(salvo);
+        publicadorAprovacao.publicar(PlanoAprovadoEvento.de(salvo, LocalDateTime.now(clock)));
 
-        return PlanoResponse.de(planos.buscarPorId(planoId).orElseThrow(), reservas.doPlano(planoId));
+        return PlanoResponse.de(salvo, reservas.doPlano(planoId));
     }
 }

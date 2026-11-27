@@ -17,7 +17,7 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.model.aeronave.Aeronave;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.Reserva;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.ReservaAerovia;
 import br.pucrs.projarc.gestaoplanosvoo.domain.model.reserva.ReservaVaga;
-import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaRepositoryPort;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.ReservaRepositoryPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.service.ReservaService;
 import org.junit.jupiter.api.Test;
@@ -116,7 +116,7 @@ class ConsultaDisponibilidadeTest {
         assertThat(reservas.gravacoes).isZero();
     }
 
-    private static final class MalhaEmMemoria implements MalhaRepositoryPort {
+    private static final class MalhaEmMemoria implements MalhaAereaPort {
         private final List<Aeroporto> aeroportos = List.of(POA, FLN, CWB, GRU);
         private final List<Aerovia> aerovias = List.of(R1, R2, R3, R4, R5, R6, R7, R8);
 
@@ -131,16 +131,6 @@ class ConsultaDisponibilidadeTest {
         }
 
         @Override
-        public Optional<Piloto> buscarPiloto(Long id) {
-            return Optional.of(PILOTO);
-        }
-
-        @Override
-        public Optional<Aeronave> buscarAeronave(String prefixo) {
-            return Optional.empty();
-        }
-
-        @Override
         public List<Aeroporto> listarAeroportos() {
             return aeroportos;
         }
@@ -148,16 +138,6 @@ class ConsultaDisponibilidadeTest {
         @Override
         public List<Aerovia> listarAerovias() {
             return aerovias;
-        }
-
-        @Override
-        public List<Piloto> listarPilotos() {
-            return List.of(PILOTO);
-        }
-
-        @Override
-        public List<Aeronave> listarAeronaves() {
-            return List.of();
         }
     }
 

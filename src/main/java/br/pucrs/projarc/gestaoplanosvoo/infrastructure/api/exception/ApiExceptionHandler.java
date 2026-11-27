@@ -6,6 +6,7 @@ import br.pucrs.projarc.gestaoplanosvoo.domain.exception.DominioException;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.PlanoInvalidoException;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.RecursoNaoEncontradoException;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.RegraDeNegocioException;
+import br.pucrs.projarc.gestaoplanosvoo.domain.exception.ServicoExternoIndisponivelException;
 import br.pucrs.projarc.gestaoplanosvoo.domain.exception.SituacaoInvalidaException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -53,6 +54,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RegraDeNegocioException.class)
     ProblemDetail regraDeNegocio(RegraDeNegocioException e) {
         return problema(HttpStatus.UNPROCESSABLE_ENTITY, "Regra de negócio violada", e);
+    }
+
+    @ExceptionHandler(ServicoExternoIndisponivelException.class)
+    ProblemDetail servicoIndisponivel(ServicoExternoIndisponivelException e) {
+        return problema(HttpStatus.SERVICE_UNAVAILABLE, "Serviço externo indisponível", e);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
