@@ -1,0 +1,31 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(gateway, "API Gateway", "Spring Cloud Gateway :8080")
+ContainerQueue_Ext(rabbit, "RabbitMQ", "Fila planos.aprovacoes.registro.queue + DLQ")
+ContainerDb_Ext(dbRegistro, "Banco do Registro", "PostgreSQL (registroaprovacoes)")
+
+Container_Boundary(registro, "Registro de Aprovações (registro-aprovacoes :8083)") {
+    Component(consumer, "AprovacaoRabbitConsumer", "@RabbitListener (ackMode=MANUAL)", "Consome evento JSON, envia basicAck só após commit; malformadas vão à DLQ")
+    Component(topology, "RabbitTopologyConfig", "@Configuration", "Declara exchange, fila durável e DLX/DLQ reproduzíveis")
+    Component(ctrl, "RegistroAprovacaoController", "REST Controller", "GET /aprovacoes e GET /aprovacoes/{planoId}")
+    Component(handler, "ApiExceptionHandler", "@RestControllerAdvice", "RFC 7807: 404 NAO_ENCONTRADO")
+
+    Component(ucReg, "RegistrarAprovacaoUseCase", "Application Layer (@Transactional)", "Garante idempotência por eventoId e planoId antes de gravar")
+    Component(ucCons, "ConsultarRegistrosAprovacaoUseCase", "Application Layer", "Lista e busca snapshots históricos sem consultar outros serviços")
+
+    Component(dom, "Domínio do Registro", "Domain Layer", "RegistroAprovacao e TrechoRegistrado (imutáveis)")
+    Component(port, "RegistroAprovacaoRepositoryPort", "Domain Port", "Contrato de persistência do histórico")
+    Component(adapter, "RegistroAprovacaoRepositoryAdapter", "JPA Adapter", "JPA com UNIQUE (evento_id) e UNIQUE (plano_id)")
+}
+
+Rel(rabbit, consumer, "Entrega mensagem persistente", "AMQP")
+Rel(gateway, ctrl, "HTTP/JSON")
+Rel(consumer, ucReg, "Invoca")
+Rel(ctrl, ucCons, "Invoca")
+Rel(ucReg, dom, "Cria snapshot")
+Rel(ucReg, port, "Verifica duplicata e salva")
+Rel(ucCons, port, "Consulta")
+Rel(adapter, port, "Implementa")
+Rel(adapter, dbRegistro, "SQL/JPA")
+@enduml

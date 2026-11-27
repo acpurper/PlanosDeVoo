@@ -3,561 +3,421 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arquitetura — Sistema de Gestão de Planos de Voo</title>
+<title>Arquitetura — Sistema de Gestão de Planos de Voo (Parte 2: Microsserviços)</title>
 <!-- Fonte de docs/arquitetura.pdf. Para regenerar o PDF (a partir da pasta docs/):
      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --no-pdf-header-footer \
-       --print-to-pdf=arquitetura.pdf arquitetura.html
-     O apêndice reproduz as fontes .puml; ao alterar um diagrama, atualize também o trecho correspondente. -->
+       --print-to-pdf=arquitetura.pdf arquitetura.html -->
 <style>
-@page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+@page { size: A4; margin: 20mm 18mm 18mm 18mm; }
 :root { --roxo: #4A148C; --roxo-medio: #6A1B9A; --roxo-claro: #F3EFF8; --texto: #222; --cinza: #666; --borda: #D9D2E3; }
 * { box-sizing: border-box; }
 body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--texto);
-       font-size: 10.5pt; line-height: 1.55; margin: 0; background: #fff; }
-h1 { color: var(--roxo); font-size: 19pt; margin: 26pt 0 10pt; padding-bottom: 5pt; border-bottom: 1.5pt solid var(--roxo-medio);
+       font-size: 10pt; line-height: 1.5; margin: 0; background: #fff; }
+h1 { color: var(--roxo); font-size: 18pt; margin: 22pt 0 9pt; padding-bottom: 5pt; border-bottom: 1.5pt solid var(--roxo-medio);
      break-after: avoid; }
-h2 { color: var(--roxo); font-size: 13.5pt; margin: 18pt 0 6pt; break-after: avoid; }
-h3 { color: var(--roxo-medio); font-size: 11pt; margin: 12pt 0 3pt; break-after: avoid; }
-p { margin: 0 0 8pt; }
-code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: #EEE9F4; color: #3a2a55;
+h2 { color: var(--roxo); font-size: 13pt; margin: 16pt 0 6pt; break-after: avoid; }
+h3 { color: var(--roxo-medio); font-size: 10.8pt; margin: 11pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 7pt; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.5pt; background: #EEE9F4; color: #3a2a55;
        padding: 0.5pt 3pt; border-radius: 2pt; }
 .destaque { background: var(--roxo-claro); border-left: 3.5pt solid var(--roxo-medio); padding: 8pt 11pt; margin: 8pt 0 10pt; }
 .destaque p:last-child { margin-bottom: 0; }
-table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 8.9pt; line-height: 1.4; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0 11pt; font-size: 8.4pt; line-height: 1.36; table-layout: fixed; word-wrap: break-word; }
+td code, th code { font-size: 7.6pt; word-break: break-word; }
 thead { display: table-header-group; }
 th { background: var(--roxo); color: #fff; text-align: left; padding: 5pt 6pt; font-weight: 600; }
-td { border: 0.6pt solid var(--borda); padding: 4.5pt 6pt; vertical-align: top; }
+td { border: 0.6pt solid var(--borda); padding: 4pt 6pt; vertical-align: top; }
 tbody tr:nth-child(even) td { background: #FAF8FC; }
 tr { break-inside: avoid; }
-figure { margin: 10pt 0 14pt; text-align: center; break-inside: avoid; }
-figure img { max-width: 100%; max-height: 210mm; }
-figcaption { font-size: 9pt; color: var(--cinza); margin-top: 5pt; }
-pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 7.6pt; line-height: 1.35; background: #F7F5FA;
+figure { margin: 9pt 0 12pt; text-align: center; break-inside: avoid; }
+figure svg { max-width: 100%; height: auto; border: 0.6pt solid var(--borda); border-radius: 4pt; background: #FCFBFE; padding: 6pt; }
+figcaption { font-size: 8.8pt; color: var(--cinza); margin-top: 4pt; }
+pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 7.4pt; line-height: 1.33; background: #F7F5FA;
       border: 0.6pt solid var(--borda); padding: 7pt 9pt; white-space: pre-wrap; word-break: break-word; margin: 4pt 0 10pt; }
-pre.arvore { white-space: pre; font-size: 7.4pt; break-inside: avoid; }
-.capa { height: 250mm; display: flex; flex-direction: column; justify-content: center; text-align: center; break-after: page; }
-.capa .titulo { color: var(--roxo); font-size: 26pt; font-weight: 700; margin-bottom: 18pt; }
-.capa .sub { color: var(--cinza); font-size: 11.5pt; line-height: 1.6; margin-bottom: 26pt; }
-.capa .autores { font-size: 11pt; line-height: 1.75; margin-bottom: 26pt; }
+pre.arvore { white-space: pre; font-size: 7.3pt; break-inside: avoid; }
+.capa { height: 252mm; display: flex; flex-direction: column; justify-content: center; text-align: center; break-after: page; }
+.capa .titulo { color: var(--roxo); font-size: 25pt; font-weight: 700; margin-bottom: 16pt; }
+.capa .sub { color: var(--cinza); font-size: 11.5pt; line-height: 1.6; margin-bottom: 24pt; }
+.capa .autores { font-size: 11pt; line-height: 1.75; margin-bottom: 24pt; }
 .capa .data { color: var(--cinza); font-size: 11pt; }
 .quebra { break-before: page; }
-@page paisagem { size: A4 landscape; margin: 14mm 14mm; }
+@page paisagem { size: A4 landscape; margin: 13mm 14mm; }
 .paisagem { page: paisagem; break-before: page; break-after: page; margin: 0; }
-.paisagem img { max-height: 165mm; max-width: 100%; }
-ol.passos { padding-left: 16pt; margin: 4pt 0 10pt; }
-ol.passos li { margin-bottom: 3pt; }
+ol.passos, ul.lista { padding-left: 16pt; margin: 4pt 0 9pt; }
+ol.passos li, ul.lista li { margin-bottom: 3pt; }
 </style>
 </head>
 <body>
 
 <section class="capa">
   <div class="titulo">Sistema de Gestão de Planos de Voo</div>
-  <div class="sub">Trabalho Final — Projeto de Arquitetura de Software (PUCRS)<br>
-    Documentação de projeto e arquitetura — Entrega final</div>
+  <div class="sub">Trabalho Final — Projeto e Arquitetura de Software (PUCRS)<br>
+    Parte 2: Evolução Arquitetural para Microsserviços</div>
   <div class="autores">Ana Clara Purper<br>Bianca Piassini<br>Maria Melloni<br>Tarciso Mota</div>
   <div class="data">Novembro de 2026</div>
 </section>
 
-<h1>1 Introdução</h1>
-<p>O sistema provê o backend e a arquitetura para criação, validação, controle do ciclo de vida e reserva de recursos
-de planos de voo. O domínio tem 19 elementos (15 classes, 1 enumeração e 3 objetos de valor) organizados em torno do
-agregado <code>PlanoDeVoo</code>. O modelo prevê 11 casos de uso para o ator Operador de Voo.</p>
-<div class="destaque"><p><strong>Escopo desta entrega:</strong> os 11 casos de uso estão implementados e expostos pela
-API REST (UC01 a UC11). Aeroportos, aerovias, pilotos e aeronaves são dados pré-existentes, carregados por script
-versionado (migrações Flyway), por orientação do professor: não há casos de uso de cadastro. A <em>consulta</em>
-desses dados faz parte do UC01.</p></div>
-<p>O documento tem duas partes: (1) modelo de domínio em UML, dicionário, decisões de modelagem, casos de uso e
-rastreabilidade; (2) arquitetura em C4 (níveis 1 a 3) da versão implementada, estrutura do projeto, persistência e
-decisões de implementação. Os diagramas desta versão correspondem ao código entregue.</p>
-<p><strong>Convenções:</strong> horários em <code>LocalDateTime</code>; distâncias em km; velocidades em km/h; altitudes em
-pés; permanências em minutos; atributos com “/” são derivados (calculados pelo sistema).</p>
+<h1>1 Introdução e Evolução em Quatro Etapas</h1>
+<p>Esta documentação consolida a evolução do <strong>Sistema de Gestão de Planos de Voo</strong> do monólito modular da
+Parte 1 para uma arquitetura distribuída de microsserviços em Java 21 / Spring Boot 3.5, preservando integralmente as
+regras de percurso, horários, categorias de aeronaves (Strategy), autonomia (85%), reservas atômicas por slot de 1 hora,
+validação acumulativa, aprovação, abandono e cancelamento.</p>
 
-<h1>2 Parte 1 — Domínio e casos de uso</h1>
-<h2>2.1 Diagrama de domínio</h2>
-<p>O <code>PlanoDeVoo</code> concentra o ciclo de vida e é dono do percurso (Trechos e Pousos). As Reservas de um plano aprovado são geradas, gravadas e liberadas pelo
-serviço de domínio <code>ReservaService</code> (seção 3.4 e decisão I23). As regras de
-categoria ficam fora da hierarquia de aeronaves, numa estratégia (<code>RegraOperacao</code>). Leitura: o plano compõe
-trechos; cada trecho usa uma aerovia e pode terminar em pouso numa vaga; a aprovação gera reservas por slot de 1 hora.
-<code>Altitude</code>, <code>SlotHorario</code> e <code>ResultadoValidacao</code> são objetos de valor e aparecem como tipos de
-atributo.</p>
-<figure class="paisagem"><img src="dominio.png" alt="Modelo de domínio em UML">
-<figcaption>Figura 1 — Modelo de domínio (fonte PlantUML: docs/dominio.puml).</figcaption></figure>
+<div class="destaque">
+<p><strong>Progressão identificável no Git (tags <code>etapa-1</code> a <code>etapa-4</code>):</strong></p>
+<p><strong>Etapa 1:</strong> desacoplamento do monólito por portas explícitas (<code>MalhaAereaPort</code>,
+<code>FrotaPilotosRepositoryPort</code>, <code>PublicadorAprovacaoPort</code>) e remoção de FKs para a malha.<br>
+<strong>Etapa 2:</strong> introdução do <code>eureka-server</code> (<code>:8761</code>) e do <code>api-gateway</code>
+(<code>:8080</code>) com descoberta <code>lb://</code>, <code>StripPrefix=2</code> e <code>CircuitBreaker</code>.<br>
+<strong>Etapa 3:</strong> extração do microsserviço <code>cadastro-malha</code> (<code>:8082</code>, banco próprio) e
+integração HTTP síncrona com timeouts e distinção entre <code>404</code> e <code>503</code>.<br>
+<strong>Etapa 4:</strong> extração do microsserviço <code>registro-aprovacoes</code> (<code>:8083</code>, banco próprio)
+com RabbitMQ durável, <strong>Outbox Transacional</strong>, <em>Publisher Confirms</em>, <em>Manual ACK</em> e idempotência.</p>
+</div>
 
-<h2>2.2 Dicionário das classes</h2>
-<table class=""><thead><tr><th>Classe</th><th>Tipo</th><th>Atributos principais</th><th>Responsabilidade</th></tr></thead><tbody><tr><td>Aeroporto</td><td>Entidade</td><td>codigo (único), nome</td><td>Ponto da malha aérea; agrega suas vagas</td></tr><tr><td>Vaga</td><td>Entidade</td><td>numero</td><td>Posição de estacionamento de um aeroporto; recurso reservável</td></tr><tr><td>Aerovia</td><td>Entidade imutável</td><td>id (único), distanciaKm</td><td>Ligação orientada origem → destino; calcula a duração do voo para uma velocidade (arredondada para cima ao minuto)</td></tr><tr><td>Altitude</td><td>Objeto de valor</td><td>pes (25.000–35.000, passo 1.000)</td><td>Garante que só existam níveis de voo válidos</td></tr><tr><td>Piloto</td><td>Entidade</td><td>id, nome</td><td>Responsável pelo plano (sem regras próprias)</td></tr><tr><td>Aeronave</td><td>Entidade abstrata</td><td>prefixo (único), velocidadeCruzeiroKmh, autonomiaKm</td><td>Calcula a autonomia segura (85%) e delega a regra de operação às suas RegraOperacao</td></tr><tr><td>AeronaveParticular</td><td>Subclasse</td><td>empresaManutencao</td><td>Categoria particular</td></tr><tr><td>AeronavePassageiros</td><td>Subclasse</td><td>companhiaAerea, capacidadePassageiros</td><td>Categoria comercial de passageiros</td></tr><tr><td>AeronaveCarga</td><td>Subclasse</td><td>companhiaAerea, capacidadeToneladas</td><td>Categoria comercial de carga</td></tr><tr><td>RegraOperacao</td><td>Interface (Strategy)</td><td>—</td><td>Diz se uma aeronave pode usar uma altitude num intervalo. Implementações: AltitudesPermitidas, AltitudeMinima, JanelaHoraria</td></tr><tr><td>PlanoDeVoo</td><td>Entidade (raiz de agregado)</td><td>id, dataHoraPartida, situacao</td><td>Controla o ciclo de vida, guarda o percurso e valida o plano; as reservas ficam com o ReservaService</td></tr><tr><td>SituacaoPlano</td><td>Enumeração</td><td>EM_EDICAO, APROVADO, CANCELADO, ABANDONADO</td><td>Estados possíveis do plano</td></tr><tr><td>Trecho</td><td>Entidade (parte do plano)</td><td>ordem, altitude, horarioEntrada, /horarioChegada</td><td>Um uso de aerovia no percurso; calcula a chegada e os slots ocupados</td></tr><tr><td>Pouso</td><td>Objeto de valor</td><td>permanenciaMin</td><td>Parada num aeroporto, com a vaga pretendida; ausência = sobrevoo</td></tr><tr><td>SlotHorario</td><td>Objeto de valor</td><td>inicio (hora cheia)</td><td>Janela de 1 hora usada no controle de ocupação</td></tr><tr><td>Reserva</td><td>Entidade abstrata</td><td>slot</td><td>Ocupação efetivada na aprovação</td></tr><tr><td>ReservaAerovia</td><td>Subclasse</td><td>aerovia, altitude</td><td>Ocupa uma altitude de uma aerovia num slot</td></tr><tr><td>ReservaVaga</td><td>Subclasse</td><td>vaga</td><td>Ocupa uma vaga num slot</td></tr><tr><td>ResultadoValidacao</td><td>Objeto de valor</td><td>violacoes[] (Violacao: codigo, trecho, mensagem)</td><td>Lista todas as violações encontradas, não só a primeira</td></tr></tbody></table>
+<h1>2 Modelo de Domínio Distribuído e Propriedade dos Dados</h1>
+<p>Com a extração, o modelo de domínio foi particionado em <strong>três contextos delimitados (Bounded Contexts)</strong>,
+sem compartilhamento de entidades JPA nem consultas cruzadas entre bancos:</p>
+<ul class="lista">
+  <li><strong>Gestão de Planos (<code>gestaoplanosvoo</code>, base <code>planosvoo</code>):</strong> detém <code>Piloto</code>,
+  hierarquia <code>Aeronave</code> + <code>RegraOperacao</code>, o agregado <code>PlanoDeVoo</code> (com <code>Trecho</code>
+  e <code>Pouso</code>), o serviço de domínio <code>ReservaService</code> (<code>ReservaAerovia</code> e
+  <code>ReservaVaga</code>) e a tabela <code>evento_aprovacao_outbox</code>. Referencia aeroportos, vagas e aerovias por
+  identificadores naturais (<code>origem</code>, <code>destino</code>, <code>aerovia_id</code>,
+  <code>(aeroporto_codigo, vaga_numero)</code>), hidratando objetos de valor via <code>MalhaAereaPort</code>.</li>
+  <li><strong>Cadastro da Rede Aérea (<code>cadastro-malha</code>, base <code>cadastromalha</code>):</strong> fonte única
+  de verdade para a existência de <code>Aeroporto</code>, suas <code>Vaga</code>s numeradas (<code>1..N</code>) e
+  <code>Aerovia</code>s orientadas e imutáveis.</li>
+  <li><strong>Registro de Planos Aprovados (<code>registro-aprovacoes</code>, base <code>registroaprovacoes</code>):</strong>
+  armazena snapshots históricos autossuficientes (<code>RegistroAprovacao</code> e <code>TrechoRegistrado</code>)
+  recebidos por mensageria assíncrona no momento da aprovação.</li>
+</ul>
 
-<h2>2.3 Decisões de modelagem</h2>
-<table class=""><thead><tr><th>#</th><th>Decisão adotada</th><th>Alternativa considerada</th><th>Justificativa</th></tr></thead><tbody><tr><td>D1</td><td>Aeronave abstrata com subclasses por categoria; regra de altitude/horário extraída para a interface RegraOperacao (Strategy)</td><td>Uma classe Aeronave com campo categoria e if/switch nas regras</td><td>O enunciado avisa que virão novas categorias e regras. Com Strategy, uma regra nova é uma classe nova, sem mexer nas existentes (aberto/fechado)</td></tr><tr><td>D2</td><td>PlanoDeVoo é a raiz do agregado: Trechos e Pousos só existem dentro dele e só mudam através dele</td><td>Trechos como entidades independentes, editadas direto pela API</td><td>Garante a regra “somente planos em edição podem ser modificados” num só lugar</td></tr><tr><td>D3</td><td>Pouso opcional no Trecho: sem pouso = sobrevoo</td><td>Enum tipoChegada + campos de vaga/permanência que podem ficar nulos</td><td>Evita estados inválidos (sobrevoo com vaga). A regra de pouso obrigatório no destino fica na validação</td></tr><tr><td>D4</td><td>horarioChegada é derivado (distância ÷ velocidade); o usuário informa só a entrada</td><td>Usuário informa entrada e chegada e o sistema compara</td><td>Uma única fonte de verdade. A validação compara a entrada do trecho seguinte com a chegada calculada</td></tr><tr><td>D5</td><td>Uma Reserva por slot de 1 hora, com unicidade (aerovia, altitude, slot) e (vaga, slot)</td><td>Uma reserva por intervalo (início–fim) e checagem de sobreposição</td><td>A unicidade vira restrição no banco. Dois planos concorrentes não conseguem reservar o mesmo slot, e a aprovação fica atômica</td></tr><tr><td>D6</td><td>Aerovia imutável e referenciada por id</td><td>Permitir editar distância ou excluir</td><td>Exigência do enunciado: preserva os planos e reservas que já usam a aerovia</td></tr><tr><td>D7</td><td>Vaga é uma entidade composta pelo Aeroporto; a quantidade de vagas é implícita pela composição</td><td>Atributo quantidadeVagas no Aeroporto e referência por número</td><td>O plano indica a vaga pretendida e a reserva aponta para uma vaga específica. Modelar como entidade permite unicidade (vaga, slot) direto no banco</td></tr></tbody></table>
+<figure>
+<svg viewBox="0 0 920 340" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A1B9A"/>
+    </marker>
+  </defs>
+  <!-- Contexto 1 -->
+  <rect x="12" y="12" width="430" height="315" rx="6" fill="#F8F5FC" stroke="#6A1B9A" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="24" y="32" font-size="12" font-weight="bold" fill="#4A148C">Contexto: Gestão de Planos (gestaoplanosvoo — DB planosvoo)</text>
 
-<h2>2.4 Diagrama de casos de uso</h2>
-<p>O Operador de Voo interage com a API REST por 11 casos de uso. A aprovação (UC07) inclui obrigatoriamente a
-validação (UC06): a aprovação repete toda a validação com a disponibilidade do momento exato (seção 6.5 do
-enunciado).</p>
-<figure><img src="casos-de-uso.png" alt="Diagrama de casos de uso" style="max-height: 120mm">
-<figcaption>Figura 2 — Casos de uso: 1 ator, 11 casos e 1 «include» (fonte: docs/casos-de-uso.puml).</figcaption></figure>
+  <rect x="28" y="48" width="185" height="92" rx="4" fill="#fff" stroke="#4A148C"/>
+  <text x="120" y="65" font-size="11" font-weight="bold" text-anchor="middle" fill="#4A148C">PlanoDeVoo (Raiz)</text>
+  <line x1="28" y1="71" x2="213" y2="71" stroke="#D9D2E3"/>
+  <text x="35" y="86" font-size="9.5" fill="#222">id, criador, situacao</text>
+  <text x="35" y="100" font-size="9.5" fill="#222">origemCodigo, destinoCodigo</text>
+  <text x="35" y="114" font-size="9.5" fill="#222">dataHoraPartida</text>
+  <text x="35" y="130" font-size="9" fill="#6A1B9A">+validar() / +aprovar() / +cancelar()</text>
 
-<h2>2.5 Casos de uso e endpoints</h2>
-<p>Todos os casos de uso estão implementados. A tabela liga cada um à sua regra principal e ao endpoint que o
-expõe.</p>
-<table class=""><thead><tr><th>ID</th><th>Caso de uso</th><th>Regra-chave</th><th>Endpoint</th></tr></thead><tbody><tr><td>UC01</td><td>Consultar malha e recursos</td><td>Aeroportos, aerovias, pilotos e frota (dados carregados por script; só leitura)</td><td><code>GET /aeroportos, /aerovias, /pilotos, /aeronaves (e por id)</code></td></tr><tr><td>UC02</td><td>Criar plano de voo</td><td>Nasce em edição, sem trechos</td><td><code>POST /planos</code></td></tr><tr><td>UC03</td><td>Editar percurso do plano</td><td>Só em edição; não reserva recursos</td><td><code>POST, PUT, DELETE /planos/{id}/trechos</code></td></tr><tr><td>UC04</td><td>Consultar altitudes disponíveis em aerovia</td><td>Situação do momento; não reserva</td><td><code>GET /aerovias/{id}/altitudes-livres</code></td></tr><tr><td>UC05</td><td>Consultar vagas disponíveis em aeroporto</td><td>Situação do momento; não reserva</td><td><code>GET /aeroportos/{codigo}/vagas-livres</code></td></tr><tr><td>UC06</td><td>Validar plano</td><td>Não muda estado nem reserva</td><td><code>POST /planos/{id}/validacao</code></td></tr><tr><td>UC07</td><td>Aprovar plano</td><td>«include» UC06; reserva tudo ou nada</td><td><code>POST /planos/{id}/aprovacao</code></td></tr><tr><td>UC08</td><td>Consultar plano por identificador</td><td>Qualquer situação, com trechos, horários e reservas</td><td><code>GET /planos/{id}</code></td></tr><tr><td>UC09</td><td>Listar planos por situação</td><td>Inclui cancelados e abandonados</td><td><code>GET /planos?situacao=</code></td></tr><tr><td>UC10</td><td>Abandonar plano</td><td>Só em edição; nada a liberar</td><td><code>POST /planos/{id}/abandono</code></td></tr><tr><td>UC11</td><td>Cancelar plano</td><td>Só aprovado com partida futura; libera reservas</td><td><code>POST /planos/{id}/cancelamento</code></td></tr></tbody></table>
-<p>UC03 agrupa as operações de edição: <code>POST /planos/{id}/trechos</code> (adicionar), <code>PUT</code> e <code>DELETE</code>
-<code>/planos/{id}/trechos/{ordem}</code> (alterar e remover), incluindo altitude, sobrevoo ou pouso, vaga e permanência.
-UC04 e UC05 recebem o período em <code>inicio</code> e <code>fim</code>.</p>
+  <rect x="240" y="48" width="185" height="92" rx="4" fill="#fff" stroke="#4A148C"/>
+  <text x="332" y="65" font-size="11" font-weight="bold" text-anchor="middle" fill="#4A148C">Piloto &amp; Aeronave</text>
+  <line x1="240" y1="71" x2="425" y2="71" stroke="#D9D2E3"/>
+  <text x="248" y="86" font-size="9.5" fill="#222">Piloto (id, nome)</text>
+  <text x="248" y="100" font-size="9.5" fill="#222">Aeronave (vel, autonomia 85%)</text>
+  <text x="248" y="114" font-size="9.5" fill="#222">Particular | Passageiros | Carga</text>
+  <text x="248" y="130" font-size="9" fill="#6A1B9A">Strategy: RegraOperacao</text>
 
-<h2>2.6 Descrição dos casos de uso</h2>
-<h3>UC01 — Consultar malha e recursos</h3>
-<p><strong>Fluxo:</strong> o operador lista aeroportos (com o total de vagas), aerovias (origem, destino e distância),
-pilotos e aeronaves (com os dados da categoria e as regras de operação), ou consulta um item pelo identificador.
-<strong>Exceções:</strong> item inexistente (404). <strong>Pós-condição:</strong> nada é alterado.</p>
-<h3>UC02 — Criar plano de voo</h3>
-<p><strong>Pré-condição:</strong> piloto, aeronave e aeroportos existentes. <strong>Fluxo:</strong> o operador informa
-piloto, aeronave, origem, destino e partida; o sistema resolve as referências e cria o plano EM_EDICAO, sem trechos.
-<strong>Exceções:</strong> referência inexistente (404); origem igual ao destino (422); campos ausentes (400).
-<strong>Pós-condição:</strong> plano em edição, sem reservas.</p>
-<h3>UC03 — Editar percurso</h3>
-<p><strong>Pré-condição:</strong> plano EM_EDICAO. <strong>Fluxo:</strong> o plano é carregado com bloqueio e recebe a
-inclusão, alteração ou remoção de trechos; a resposta traz duração e chegada calculadas de cada trecho.
-<strong>Exceções:</strong> plano fora de edição (409); plano, trecho, aerovia ou vaga inexistente (404); altitude
-inválida (422). <strong>Pós-condição:</strong> percurso atualizado, sem reservas.</p>
-<h3>UC04 e UC05 — Consultar altitudes e vagas disponíveis</h3>
-<p><strong>Fluxo:</strong> o operador informa a aerovia (ou o aeroporto) e o período; o sistema calcula os slots de
-1 hora que o período toca e devolve as altitudes (ou vagas) livres em <em>todos</em> esses slots, além das ocupadas,
-com o slot e o plano que as reservou. <strong>Exceções:</strong> recurso inexistente (404); parâmetro ausente ou mal
-formatado (400); fim não posterior ao início (422 PERIODO_INVALIDO). <strong>Pós-condição:</strong> nada é
-reservado; a aprovação continua revalidando por conta própria.</p>
-<h3>UC06 — Validar plano</h3>
-<p><strong>Pré-condição:</strong> plano EM_EDICAO. <strong>Fluxo:</strong> verifica percurso contínuo, horários e
-durações, regras de operação da categoria, limite de 85% da autonomia e disponibilidade de slots de aerovias e vagas.
-<strong>Exceções:</strong> plano fora de edição (409). <strong>Pós-condição:</strong> laudo com todas as violações
-(200), sem alterar estado nem criar reservas.</p>
-<h3>UC07 — Aprovar plano</h3>
-<p><strong>Pré-condição:</strong> plano EM_EDICAO. <strong>Fluxo:</strong> numa transação, bloqueia o plano
-(<code>SELECT … FOR UPDATE</code>), executa UC06 com a disponibilidade atual, grava as reservas por slot (com flush) e passa
-o plano a APROVADO. <strong>Exceções:</strong> violação de regra (422 com lista); conflito concorrente de slot (409,
-rollback total); plano fora de edição (409). <strong>Pós-condição:</strong> plano aprovado com reservas únicas, ou
-nada gravado.</p>
-<h3>UC08 e UC09 — Consultar plano e listar por situação</h3>
-<p><strong>Fluxo:</strong> <code>GET /planos/{id}</code> devolve o plano completo, em qualquer situação, com trechos,
-horários calculados e reservas. <code>GET /planos?situacao=</code> devolve o resumo dos planos EM_EDICAO, APROVADO,
-CANCELADO ou ABANDONADO; sem o parâmetro, todos. <strong>Exceções:</strong> plano inexistente (404); situação
-desconhecida (400). <strong>Pós-condição:</strong> nada é alterado.</p>
-<h3>UC10 — Abandonar plano</h3>
-<p><strong>Pré-condição:</strong> plano EM_EDICAO. <strong>Fluxo:</strong> numa transação, bloqueia o plano e o passa
-a ABANDONADO. <strong>Exceções:</strong> plano fora de edição (409 PLANO_NAO_EDITAVEL). <strong>Pós-condição:</strong>
-plano congelado para consulta; sem reservas a liberar.</p>
-<h3>UC11 — Cancelar plano</h3>
-<p><strong>Pré-condição:</strong> plano APROVADO com partida futura. <strong>Fluxo:</strong> numa transação, remove
-todas as reservas e passa o plano a CANCELADO, preservando seus dados. <strong>Exceções:</strong> plano não aprovado
-(409 PLANO_NAO_CANCELAVEL); voo já executado (409 VOO_JA_EXECUTADO). <strong>Pós-condição:</strong> slots
-liberados.</p>
+  <rect x="28" y="162" width="185" height="75" rx="4" fill="#fff" stroke="#4A148C"/>
+  <text x="120" y="179" font-size="11" font-weight="bold" text-anchor="middle" fill="#4A148C">Trecho &amp; Pouso</text>
+  <line x1="28" y1="185" x2="213" y2="185" stroke="#D9D2E3"/>
+  <text x="35" y="200" font-size="9.5" fill="#222">ordem, aeroviaId, altitude</text>
+  <text x="35" y="214" font-size="9.5" fill="#222">Pouso(aeroportoCodigo, vagaNum)</text>
+  <text x="35" y="228" font-size="9.5" fill="#222">permanenciaMin, /horarioChegada</text>
 
-<h2>2.7 Rastreabilidade: regras do enunciado → modelo</h2>
-<table class=""><thead><tr><th>Regra (seção do enunciado)</th><th>Onde fica no modelo / código</th><th>Caso de uso</th></tr></thead><tbody><tr><td>Aerovias orientadas e imutáveis (2)</td><td>Aerovia: origem e destino distintos, sem operações de alteração; entidade @Immutable</td><td>UC01, UC03</td></tr><tr><td>Consultar a rede aérea, pilotos e aeronaves (2, 8.1)</td><td>ConsultarMalhaUseCase sobre MalhaRepositoryPort</td><td>UC01</td></tr><tr><td>Particular só a 25.000–27.000 pés (3)</td><td>AltitudesPermitidas, na categoria particular</td><td>UC06, UC07</td></tr><tr><td>Passageiros só a partir de 28.000 pés (3)</td><td>AltitudeMinima, na categoria passageiros</td><td>UC06, UC07</td></tr><tr><td>Carga só entre 00:00 e 06:00, todo o trecho (3)</td><td>JanelaHoraria, na categoria carga</td><td>UC06, UC07</td></tr><tr><td>Autonomia com margem de 15%, reinicia no pouso (3, 6.3)</td><td>Aeronave.autonomiaSegura() + PlanoDeVoo.validar()</td><td>UC06</td></tr><tr><td>Percurso contínuo da origem ao destino (4.1)</td><td>PlanoDeVoo.validar()</td><td>UC06</td></tr><tr><td>Chegada = entrada + distância ÷ velocidade (4.1)</td><td>Trecho./horarioChegada (derivado)</td><td>UC03, UC06</td></tr><tr><td>Pouso obrigatório no destino final (4.2)</td><td>Último Trecho deve ter Pouso</td><td>UC06</td></tr><tr><td>Altitudes de 25.000 a 35.000, passo 1.000 (5.1)</td><td>Objeto de valor Altitude</td><td>UC03, UC04</td></tr><tr><td>Slots de 1 h alinhados à hora cheia (5.1, 5.2)</td><td>SlotHorario; Trecho.slots() e Pouso.slots()</td><td>UC04, UC05, UC06</td></tr><tr><td>Consulta de disponibilidade sem reservar (5.3)</td><td>ConsultarAltitudesLivresUseCase e ConsultarVagasLivresUseCase (readOnly); livre = livre em todos os slots do período</td><td>UC04, UC05</td></tr><tr><td>Altitude/vaga não pode ser usada por dois planos no mesmo slot (5.1, 5.2)</td><td>Unicidade em ReservaAerovia e ReservaVaga (UNIQUE no banco)</td><td>UC07</td></tr><tr><td>Aprovação tudo ou nada (5.4, 6.5)</td><td>Transação em AprovarPlanoUseCase + flush das reservas</td><td>UC07</td></tr><tr><td>Voo começa e termina no mesmo dia; permanência final pode passar da meia-noite (5.5)</td><td>PlanoDeVoo.validar(); slots da permanência cobrem o dia seguinte</td><td>UC06</td></tr><tr><td>Consulta por identificador e por situação (6.6)</td><td>ConsultarPlanoUseCase e ListarPlanosUseCase</td><td>UC08, UC09</td></tr><tr><td>Abandono só em edição, sem liberar recursos (6.7)</td><td>PlanoDeVoo.abandonar() + AbandonarPlanoUseCase</td><td>UC10</td></tr><tr><td>Cancelamento libera reservas, só se a partida for futura (6.8)</td><td>PlanoDeVoo.cancelar(agora) + remoção das reservas na mesma transação</td><td>UC11</td></tr><tr><td>Só planos em edição podem ser modificados (6.8)</td><td>PlanoDeVoo como raiz do agregado verifica a situação; edição bloqueia o plano como a aprovação</td><td>UC03, UC10</td></tr></tbody></table>
+  <rect x="240" y="162" width="185" height="75" rx="4" fill="#fff" stroke="#4A148C"/>
+  <text x="332" y="179" font-size="11" font-weight="bold" text-anchor="middle" fill="#4A148C">ReservaService (Ocupação)</text>
+  <line x1="240" y1="185" x2="425" y2="185" stroke="#D9D2E3"/>
+  <text x="248" y="200" font-size="9.5" fill="#222">ReservaAerovia(aeroviaId, alt, slot)</text>
+  <text x="248" y="214" font-size="9.5" fill="#222">ReservaVaga(aeroporto, num, slot)</text>
+  <text x="248" y="228" font-size="9" fill="#6A1B9A">UNIQUE por slot de 1 hora</text>
 
-<h1 class="quebra">3 Parte 2 — Arquitetura (C4) e estrutura do projeto</h1>
-<h2>3.1 Visão geral</h2>
-<p><strong>Estilo adotado:</strong> Clean Architecture / Ports and Adapters. As dependências apontam para dentro
-(<code>infrastructure → application → domain</code>); o domínio não depende de Spring nem de JPA.</p>
-<p><strong>Justificativa:</strong> as regras (percurso, autonomia, slots, ciclo de vida) são o valor do sistema e
-precisam ser verificáveis sem banco nem framework (77 testes de unidade rodam em milissegundos); a persistência e a API
-são detalhes substituíveis; novas categorias e regras entram como novas classes (Strategy) sem alterar a validação; e
-as operações que alteram vários registros (aprovar, cancelar, abandonar, editar) têm fronteira transacional explícita
-na camada de aplicação.</p>
+  <rect x="28" y="255" width="397" height="56" rx="4" fill="#EDE7F6" stroke="#4A148C"/>
+  <text x="226" y="273" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#4A148C">PlanoAprovadoEvento + Outbox Transacional</text>
+  <text x="226" y="290" font-size="9.2" text-anchor="middle" fill="#222">eventoId (UUID determinístico), versaoContrato="1.0", planoId, aprovadoEm, criador, snapshot completo</text>
+  <text x="226" y="303" font-size="8.8" text-anchor="middle" fill="#6A1B9A">Gravado na mesma transação local (@Transactional) da aprovação e das reservas</text>
 
-<h2>3.2 C4 nível 1 — Contexto</h2>
-<p>O Operador de Voo consulta a malha e a disponibilidade e planeja, valida, aprova, abandona e cancela planos usando
-o sistema. Não há sistemas externos integrados: malha, frota e pilotos são dados do próprio sistema.</p>
-<figure><img src="c4/nivel1-contexto.png" alt="C4 nível 1" style="max-height: 95mm">
-<figcaption>Figura 3 — C4 nível 1 (fonte: docs/c4/nivel1-contexto.puml).</figcaption></figure>
+  <!-- Contexto 2 -->
+  <rect x="478" y="12" width="430" height="145" rx="6" fill="#F3F8F4" stroke="#2E7D32" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="490" y="32" font-size="12" font-weight="bold" fill="#1B5E20">Contexto: Cadastro da Malha (cadastro-malha — DB cadastromalha)</text>
+  <rect x="494" y="46" width="190" height="95" rx="4" fill="#fff" stroke="#2E7D32"/>
+  <text x="589" y="64" font-size="11" font-weight="bold" text-anchor="middle" fill="#1B5E20">Aeroporto &amp; Vaga</text>
+  <line x1="494" y1="70" x2="684" y2="70" stroke="#C8E6C9"/>
+  <text x="502" y="86" font-size="9.5" fill="#222">codigo (PK único), nome</text>
+  <text x="502" y="101" font-size="9.5" fill="#222">Vaga (id, aeroportoCodigo, numero)</text>
+  <text x="502" y="118" font-size="9" fill="#2E7D32">Existência da vaga ≠ ocupação</text>
 
-<h2>3.3 C4 nível 2 — Contêineres</h2>
-<p>O escopo é só o backend; o cliente (Swagger UI, REST Client, curl ou Postman) aparece como sistema externo. Os
-contêineres são: <strong>Backend API</strong> (Java 21, Spring Boot 3.5, springdoc-openapi, Flyway), que expõe os
-casos de uso UC01 a UC11, aplica as regras do domínio, delimita as transações e aplica migrações e carga inicial; e
-<strong>Banco relacional</strong> (PostgreSQL 16 via Docker Compose, volume <code>pgdata</code>), com as restrições
-<code>UNIQUE (aerovia_id, altitude_pes, slot_inicio)</code> e <code>UNIQUE (vaga_id, slot_inicio)</code>, que garantem a
-exclusividade dos recursos. Comunicação: JSON/HTTP na porta 8080 e JDBC/JPA na 5432.</p>
-<figure><img src="c4/nivel2-containers.png" alt="C4 nível 2" style="max-height: 120mm">
-<figcaption>Figura 4 — C4 nível 2 (fonte: docs/c4/nivel2-containers.puml).</figcaption></figure>
+  <rect x="702" y="46" width="190" height="95" rx="4" fill="#fff" stroke="#2E7D32"/>
+  <text x="797" y="64" font-size="11" font-weight="bold" text-anchor="middle" fill="#1B5E20">Aerovia (Imutável)</text>
+  <line x1="702" y1="70" x2="892" y2="70" stroke="#C8E6C9"/>
+  <text x="710" y="86" font-size="9.5" fill="#222">id (PK único), distanciaKm &gt; 0</text>
+  <text x="710" y="101" font-size="9.5" fill="#222">origem: Aeroporto, destino: Aeroporto</text>
+  <text x="710" y="118" font-size="9" fill="#2E7D32">Sem alteração ou exclusão</text>
 
-<section class="paisagem">
-<h2 style="margin-top:0">3.4 C4 nível 3 — Componentes da Backend API</h2>
-<p>A figura mostra os componentes realmente implementados, agrupados pelos pacotes do código. As setas de dependência
-vão dos controladores para os casos de uso e destes para o domínio e suas portas; os adaptadores de persistência
-implementam as portas. Os casos de uso só mexem nas reservas pela interface <code>GestaoReservas</code>, recebida por
-injeção de dependência no construtor; ela é implementada pelo serviço de domínio <code>ReservaService</code>, o único
-componente que usa o <code>ReservaRepositoryPort</code>.</p>
-<figure style="margin:4pt 0 0"><img src="c4/nivel3-componentes.png" alt="C4 nível 3" style="max-height:150mm">
-<figcaption>Figura 5 — C4 nível 3 (fonte: docs/c4/nivel3-componentes.puml).</figcaption></figure>
-</section>
-<table class=""><thead><tr><th>Pacote</th><th>Componente</th><th>Responsabilidade</th></tr></thead><tbody><tr><td>infrastructure/api</td><td>PlanoDeVooController</td><td>/planos: converte HTTP em chamadas aos casos de uso; sem regra de negócio.</td></tr><tr><td></td><td>MalhaRecursosController</td><td>/aeroportos, /aerovias, /pilotos, /aeronaves e as consultas de disponibilidade. Só leitura.</td></tr><tr><td>infrastructure/api/exception</td><td>ApiExceptionHandler</td><td>Exceções de domínio → ProblemDetail (RFC 7807) com código estável (400, 404, 409, 422).</td></tr><tr><td>application/usecases</td><td>ConsultarMalhaUseCase (UC01)</td><td>Aeroportos, aerovias, pilotos e aeronaves, com dados da categoria e regras.</td></tr><tr><td></td><td>CriarPlanoUseCase (UC02)</td><td>Resolve piloto, aeronave e aeroportos (404) e chama PlanoDeVoo.criar.</td></tr><tr><td></td><td>EditarPercursoUseCase (UC03)</td><td>Bloqueia o plano, resolve aerovia e vaga (404) e chama adicionar/alterar/removerTrecho.</td></tr><tr><td></td><td>ConsultarAltitudesLivresUseCase (UC04)</td><td>Altitudes livres em todos os slots do período; uma consulta de reservas por aerovia (GestaoReservas.daAerovia).</td></tr><tr><td></td><td>ConsultarVagasLivresUseCase (UC05)</td><td>Vagas livres em todos os slots do período; uma consulta de reservas por aeroporto (GestaoReservas.doAeroporto).</td></tr><tr><td></td><td>ValidarPlanoUseCase (UC06)</td><td>Executa PlanoDeVoo.validar com a ocupação informada por GestaoReservas, sem gravar nada.</td></tr><tr><td></td><td>AprovarPlanoUseCase (UC07)</td><td>Recebe GestaoReservas por injeção de dependência (não depende de outro caso de uso). @Transactional: bloqueia, plano.aprovar(reservas) revalida e muda a situação, reservas.reservar grava com flush.</td></tr><tr><td></td><td>ConsultarPlanoUseCase (UC08)</td><td>GET /planos/{id}: plano com trechos, horários e reservas.</td></tr><tr><td></td><td>ListarPlanosUseCase (UC09)</td><td>GET /planos?situacao=: resumo dos planos de uma situação, ou de todos.</td></tr><tr><td></td><td>AbandonarPlanoUseCase (UC10)</td><td>@Transactional: bloqueia, abandonar() e grava a situação.</td></tr><tr><td></td><td>CancelarPlanoUseCase (UC11)</td><td>@Transactional: cancelar(agora), reservas.liberar(id) e grava a situação.</td></tr><tr><td>domain/model (+aeronave, +reserva)</td><td>Modelo de domínio</td><td>Regras de percurso, horário, autonomia, slots, ciclo de vida e Strategy de categorias.</td></tr><tr><td>domain/service</td><td>GestaoReservas, ReservaService</td><td>GestaoReservas: interface que os casos de uso recebem por injeção (estende VerificadorDisponibilidade). ReservaService: implementação; gera, grava, libera e lista reservas.</td></tr><tr><td>domain/repository</td><td>Portas</td><td>PlanoDeVooRepositoryPort, ReservaRepositoryPort (usada só pelo ReservaService), MalhaRepositoryPort, VerificadorDisponibilidade.</td></tr><tr><td>infrastructure/persistence</td><td>Adaptadores e mappers</td><td>JPA separado do domínio; UNIQUE violada → ConflitoReservaException; FOR UPDATE no plano.</td></tr><tr><td>infrastructure/config</td><td>RelogioConfig, OpenApiConfig, ServicosDominioConfig, DadosIniciaisRunner</td><td>Clock injetável, documentação OpenAPI, bean GestaoReservas (new ReservaService) e carga inicial pelos próprios casos de uso.</td></tr></tbody></table>
-<h3>Dinâmica da aprovação (UC07)</h3>
+  <!-- Contexto 3 -->
+  <rect x="478" y="175" width="430" height="152" rx="6" fill="#FFF8E1" stroke="#EF6C00" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="490" y="195" font-size="12" font-weight="bold" fill="#E65100">Contexto: Registro de Aprovações (registro-aprovacoes — DB próprio)</text>
+  <rect x="494" y="208" width="398" height="104" rx="4" fill="#fff" stroke="#EF6C00"/>
+  <text x="693" y="226" font-size="11" font-weight="bold" text-anchor="middle" fill="#E65100">RegistroAprovacao *-- 1..* TrechoRegistrado</text>
+  <line x1="494" y1="232" x2="892" y2="232" stroke="#FFE0B2"/>
+  <text x="504" y="248" font-size="9.5" fill="#222">UNIQUE(eventoId), UNIQUE(planoId), aprovadoEm, registradoEm, criador</text>
+  <text x="504" y="263" font-size="9.5" fill="#222">Cópia integral de piloto, aeronave (velocidade, autonomia, cia/manutenção), origem e destino</text>
+  <text x="504" y="278" font-size="9.5" fill="#222">Sequência de trechos, altitudes, entradas, chegadas, sobrevoos, pousos, vagas e permanências</text>
+  <text x="504" y="296" font-size="9" fill="#E65100">Histórico imutável: não apaga em cancelamento futuro e não consulta outros serviços</text>
+
+  <!-- Setas entre contextos -->
+  <line x1="425" y1="95" x2="492" y2="95" stroke="#6A1B9A" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <text x="460" y="88" font-size="8.5" text-anchor="middle" fill="#4A148C">HTTP</text>
+  <line x1="425" y1="283" x2="492" y2="283" stroke="#6A1B9A" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <text x="460" y="276" font-size="8.5" text-anchor="middle" fill="#4A148C">RabbitMQ</text>
+</svg>
+<figcaption>Figura 1 — Modelo de domínio separado nos três contextos delimitados (fonte: <code>docs/dominio.puml</code>).</figcaption>
+</figure>
+
+<h3>Isolamento dos Bancos e Separação entre Cadastro e Ocupação de Vagas</h3>
+<table>
+  <thead><tr><th>Base PostgreSQL</th><th>Usuário Exclusivo</th><th>Tabelas</th><th>Como referencia dados externos</th></tr></thead>
+  <tbody>
+    <tr><td><code>planosvoo</code></td><td><code>planosvoo</code></td><td><code>piloto</code>, <code>aeronave</code>, <code>plano_voo</code>, <code>trecho</code>, <code>reserva_aerovia</code>, <code>reserva_vaga</code>, <code>evento_aprovacao_outbox</code></td><td>Chaves lógicas <code>origem</code>, <code>destino</code>, <code>aerovia_id</code> e <code>(aeroporto_codigo, vaga_numero)</code>. Tabelas locais <code>aeroporto</code>, <code>vaga</code> e <code>aerovia</code> foram removidas em <code>V5__remover_tabelas_malha.sql</code>.</td></tr>
+    <tr><td><code>cadastromalha</code></td><td><code>cadastromalha</code></td><td><code>aeroporto</code>, <code>vaga</code>, <code>aerovia</code></td><td>Nenhuma dependência externa; contrato independente de planos e reservas.</td></tr>
+    <tr><td><code>registroaprovacoes</code></td><td><code>registroaprovacoes</code></td><td><code>registro_aprovacao</code>, <code>registro_aprovacao_trecho</code></td><td>Snapshot desnormalizado completo recebido na mensagem de aprovação.</td></tr>
+  </tbody>
+</table>
+<p>No arquivo <code>infra/postgres/init-databases.sql</code>, cada banco revoga permissões <code>PUBLIC</code> e concede acesso
+apenas ao seu próprio usuário, impedindo consultas cruzadas entre serviços mesmo no nível do SGBD.</p>
+
+<h1 class="quebra">3 Arquitetura em Modelo C4</h1>
+
+<h2>3.1 Nível 1 — Contexto</h2>
+<figure>
+<svg viewBox="0 0 700 130" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4A148C"/>
+    </marker>
+  </defs>
+  <rect x="25" y="25" width="195" height="80" rx="6" fill="#4A148C"/>
+  <text x="122" y="50" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#fff">Operador de Voo</text>
+  <text x="122" y="66" font-size="9" text-anchor="middle" fill="#E1BEE7">[Pessoa]</text>
+  <text x="122" y="84" font-size="8.8" text-anchor="middle" fill="#fff">Cadastra malha, gere planos e audita</text>
+
+  <line x1="220" y1="65" x2="430" y2="65" stroke="#4A148C" stroke-width="1.8" marker-end="url(#a1)"/>
+  <text x="325" y="53" font-size="9" text-anchor="middle" fill="#4A148C">Opera via API Gateway</text>
+  <text x="325" y="80" font-size="8.5" text-anchor="middle" fill="#666">[HTTP / JSON :8080]</text>
+
+  <rect x="435" y="20" width="240" height="90" rx="6" fill="#7B1FA2"/>
+  <text x="555" y="45" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#fff">Plataforma de Planos de Voo</text>
+  <text x="555" y="60" font-size="9" text-anchor="middle" fill="#E1BEE7">[Sistema Distribuído Spring Boot]</text>
+  <text x="555" y="78" font-size="8.8" text-anchor="middle" fill="#fff">Cadastro de malha, validação/reservas</text>
+  <text x="555" y="92" font-size="8.8" text-anchor="middle" fill="#fff">e histórico assíncrono de aprovações</text>
+</svg>
+<figcaption>Figura 2 — C4 Nível 1: Contexto (fonte: <code>docs/c4/nivel1-contexto.puml</code>).</figcaption>
+</figure>
+
+<h2>3.2 Nível 2 — Contêineres (Fluxo de Negócio e Descoberta Eureka)</h2>
+<p>O <strong>API Gateway (<code>:8080</code>)</strong> encaminha requisições externas usando descoberta dinâmica no
+<strong>Eureka Server (<code>:8761</code>)</strong>. O Eureka fornece apenas o catálogo de instâncias e não transporta
+requisições de negócio nem mensagens de aprovação.</p>
+
+<figure>
+<svg viewBox="0 0 920 390" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4A148C"/>
+    </marker>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#757575"/>
+    </marker>
+  </defs>
+  <!-- Cliente -->
+  <rect x="14" y="155" width="120" height="68" rx="5" fill="#757575"/>
+  <text x="74" y="178" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">Cliente HTTP</text>
+  <text x="74" y="193" font-size="8.5" text-anchor="middle" fill="#eee">[Externo]</text>
+  <text x="74" y="208" font-size="8.5" text-anchor="middle" fill="#fff">demo.http / curl</text>
+
+  <!-- Fronteira -->
+  <rect x="155" y="12" width="752" height="365" rx="7" fill="none" stroke="#7B1FA2" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="168" y="30" font-size="11" font-weight="bold" fill="#4A148C">Plataforma Distribuída de Planos de Voo</text>
+
+  <!-- Eureka -->
+  <rect x="175" y="42" width="155" height="62" rx="5" fill="#546E7A"/>
+  <text x="252" y="63" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">Eureka Server :8761</text>
+  <text x="252" y="78" font-size="8.5" text-anchor="middle" fill="#ECEFF1">[Spring Cloud Eureka]</text>
+  <text x="252" y="93" font-size="8.2" text-anchor="middle" fill="#fff">Registro e descoberta</text>
+
+  <!-- Gateway -->
+  <rect x="175" y="155" width="155" height="72" rx="5" fill="#6A1B9A"/>
+  <text x="252" y="176" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">API Gateway :8080</text>
+  <text x="252" y="191" font-size="8.5" text-anchor="middle" fill="#E1BEE7">[Spring Cloud Gateway]</text>
+  <text x="252" y="205" font-size="8.2" text-anchor="middle" fill="#fff">StripPrefix=2 + CircuitBreaker</text>
+  <text x="252" y="218" font-size="8.2" text-anchor="middle" fill="#fff">Fallback RFC 7807 (503/504)</text>
+
+  <!-- Cadastro -->
+  <rect x="420" y="42" width="190" height="66" rx="5" fill="#7B1FA2"/>
+  <text x="515" y="62" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">Cadastro da Malha :8082</text>
+  <text x="515" y="76" font-size="8.5" text-anchor="middle" fill="#E1BEE7">[cadastromalha]</text>
+  <text x="515" y="91" font-size="8.3" text-anchor="middle" fill="#fff">Aeroportos, vagas e aerovias</text>
+
+  <!-- Gestao -->
+  <rect x="420" y="155" width="190" height="72" rx="5" fill="#7B1FA2"/>
+  <text x="515" y="175" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">Gestão de Planos :8081</text>
+  <text x="515" y="189" font-size="8.5" text-anchor="middle" fill="#E1BEE7">[gestaoplanosvoo]</text>
+  <text x="515" y="204" font-size="8.3" text-anchor="middle" fill="#fff">Planos, validação, reservas</text>
+  <text x="515" y="217" font-size="8.3" text-anchor="middle" fill="#fff">e Outbox Transacional</text>
+
+  <!-- RabbitMQ -->
+  <rect x="420" y="262" width="190" height="52" rx="5" fill="#AD1457"/>
+  <text x="515" y="283" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#fff">RabbitMQ :5672</text>
+  <text x="515" y="299" font-size="8.3" text-anchor="middle" fill="#fff">Exchange + Fila durável + DLQ</text>
+
+  <!-- Registro -->
+  <rect x="420" y="328" width="190" height="40" rx="5" fill="#7B1FA2"/>
+  <text x="515" y="346" font-size="10.2" font-weight="bold" text-anchor="middle" fill="#fff">Registro Aprovações :8083</text>
+  <text x="515" y="360" font-size="8.2" text-anchor="middle" fill="#E1BEE7">[Consumidor Manual ACK + REST]</text>
+
+  <!-- Bancos -->
+  <rect x="725" y="46" width="165" height="56" rx="10" fill="#311B92"/>
+  <text x="807" y="69" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">DB cadastromalha</text>
+  <text x="807" y="85" font-size="8.3" text-anchor="middle" fill="#D1C4E9">PostgreSQL 16 (isolado)</text>
+
+  <rect x="725" y="163" width="165" height="56" rx="10" fill="#311B92"/>
+  <text x="807" y="186" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">DB planosvoo</text>
+  <text x="807" y="202" font-size="8.3" text-anchor="middle" fill="#D1C4E9">Planos + Reservas + Outbox</text>
+
+  <rect x="725" y="320" width="165" height="50" rx="10" fill="#311B92"/>
+  <text x="807" y="342" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">DB registroaprovacoes</text>
+  <text x="807" y="357" font-size="8.3" text-anchor="middle" fill="#D1C4E9">Snapshots idempotentes</text>
+
+  <!-- Setas de negócio -->
+  <line x1="134" y1="190" x2="173" y2="190" stroke="#4A148C" stroke-width="1.8" marker-end="url(#ac)"/>
+  <line x1="330" y1="175" x2="418" y2="85" stroke="#4A148C" stroke-width="1.6" marker-end="url(#ac)"/>
+  <text x="366" y="118" font-size="8.2" fill="#4A148C">/api/cadastro</text>
+
+  <line x1="330" y1="190" x2="418" y2="190" stroke="#4A148C" stroke-width="1.6" marker-end="url(#ac)"/>
+  <text x="374" y="183" font-size="8.2" text-anchor="middle" fill="#4A148C">/api/gestao</text>
+
+  <line x1="310" y1="227" x2="418" y2="345" stroke="#4A148C" stroke-width="1.6" marker-end="url(#ac)"/>
+  <text x="345" y="302" font-size="8.2" fill="#4A148C">/api/registro</text>
+
+  <line x1="515" y1="155" x2="515" y2="110" stroke="#4A148C" stroke-width="1.8" marker-end="url(#ac)"/>
+  <text x="572" y="136" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#4A148C">HTTP síncrono</text>
+
+  <line x1="515" y1="227" x2="515" y2="260" stroke="#AD1457" stroke-width="1.8" marker-end="url(#ac)"/>
+  <text x="582" y="247" font-size="8.3" text-anchor="middle" fill="#AD1457">AMQP + Publisher Confirm</text>
+
+  <line x1="515" y1="314" x2="515" y2="326" stroke="#AD1457" stroke-width="1.8" marker-end="url(#ac)"/>
+
+  <!-- Setas DB -->
+  <line x1="610" y1="74" x2="723" y2="74" stroke="#311B92" stroke-width="1.5" marker-end="url(#ac)"/>
+  <line x1="610" y1="191" x2="723" y2="191" stroke="#311B92" stroke-width="1.5" marker-end="url(#ac)"/>
+  <line x1="610" y1="348" x2="723" y2="348" stroke="#311B92" stroke-width="1.5" marker-end="url(#ac)"/>
+
+  <!-- Setas Eureka (tracejadas) -->
+  <line x1="252" y1="155" x2="252" y2="106" stroke="#757575" stroke-width="1.2" stroke-dasharray="3,3" marker-end="url(#ae)"/>
+  <line x1="420" y1="65" x2="332" y2="65" stroke="#757575" stroke-width="1.2" stroke-dasharray="3,3" marker-end="url(#ae)"/>
+  <line x1="420" y1="165" x2="315" y2="105" stroke="#757575" stroke-width="1.2" stroke-dasharray="3,3" marker-end="url(#ae)"/>
+  <line x1="420" y1="335" x2="230" y2="106" stroke="#757575" stroke-width="1.1" stroke-dasharray="3,3" marker-end="url(#ae)"/>
+</svg>
+<figcaption>Figura 3 — C4 Nível 2: Contêineres, bancos isolados, mensageria e registro/descoberta no Eureka (fonte: <code>docs/c4/nivel2-containers.puml</code>).</figcaption>
+</figure>
+
+<h2>3.3 Nível 3 — Organização Interna dos Três Serviços (Clean Architecture)</h2>
+<p>Os três microsserviços seguem a mesma organização em camadas concêntricas (<code>infrastructure → application → domain</code>),
+garantindo que regras de negócio permaneçam em Java puro e que detalhes de HTTP, JPA, Eureka e RabbitMQ fiquem confinados
+em adaptadores de infraestrutura:</p>
+
+<table>
+  <thead><tr><th>Serviço</th><th>Camada API / Mensageria</th><th>Casos de Uso (Application)</th><th>Domínio e Portas</th><th>Adaptadores de Saída</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>gestaoplanosvoo</strong><br>(<code>:8081</code>)</td>
+      <td><code>PlanoDeVooController</code>, <code>MalhaRecursosController</code>, <code>ApiExceptionHandler</code> (400/404/409/422/503)</td>
+      <td>UC01 a UC11 (<code>Criar</code>, <code>Editar</code>, <code>Validar</code>, <code>Aprovar</code> <code>@Transactional</code>, <code>Cancelar</code>, <code>Abandonar</code>, consultas)</td>
+      <td><code>PlanoDeVoo</code>, <code>Aeronave</code> (Strategy), <code>ReservaService</code> (<code>GestaoReservas</code>), <code>MalhaAereaPort</code>, <code>FrotaPilotosRepositoryPort</code>, <code>PublicadorAprovacaoPort</code></td>
+      <td><code>MalhaAereaHttpAdapter</code> (<code>RestClient @LoadBalanced</code>), JPA Adapters, <code>OutboxPublicadorAprovacaoAdapter</code> + <code>OutboxRelayScheduler</code></td>
+    </tr>
+    <tr>
+      <td><strong>cadastro-malha</strong><br>(<code>:8082</code>)</td>
+      <td><code>AeroportoController</code>, <code>AeroviaController</code>, <code>ApiExceptionHandler</code></td>
+      <td><code>CadastrarAeroportoUseCase</code>, <code>ConsultarAeroportosUseCase</code>, <code>CadastrarAeroviaUseCase</code>, <code>ConsultarAeroviasUseCase</code></td>
+      <td><code>Aeroporto</code>, <code>Vaga</code>, <code>Aerovia</code> (imutável), <code>CadastroMalhaRepositoryPort</code></td>
+      <td><code>CadastroMalhaRepositoryAdapter</code> (JPA) + <code>DadosIniciaisMalhaRunner</code></td>
+    </tr>
+    <tr>
+      <td><strong>registro-aprovacoes</strong><br>(<code>:8083</code>)</td>
+      <td><code>AprovacaoRabbitConsumer</code> (<code>ackMode=MANUAL</code>), <code>RegistroAprovacaoController</code></td>
+      <td><code>RegistrarAprovacaoUseCase</code> (idempotente), <code>ConsultarRegistrosAprovacaoUseCase</code></td>
+      <td><code>RegistroAprovacao</code>, <code>TrechoRegistrado</code>, <code>RegistroAprovacaoRepositoryPort</code></td>
+      <td><code>RegistroAprovacaoRepositoryAdapter</code> (JPA com <code>UNIQUE</code> em <code>evento_id</code> e <code>plano_id</code>)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 class="quebra">4 Contratos de Integração, Transações e Recuperação de Falhas</h1>
+
+<h2>4.1 Rotas do API Gateway e Contratos HTTP</h2>
+<table>
+  <thead><tr><th>Rota no Gateway (<code>:8080</code>)</th><th>Destino Eureka</th><th>Principais Operações</th><th>Tratamento de Falhas</th></tr></thead>
+  <tbody>
+    <tr><td><code>/api/gestao/**</code></td><td><code>lb://gestaoplanosvoo</code></td><td><code>POST/GET /planos</code>, <code>/trechos</code>, <code>/validacao</code>, <code>/aprovacao</code>, <code>/abandono</code>, <code>/cancelamento</code>, <code>/planos/outbox</code>, <code>/pilotos</code>, <code>/aeronaves</code>, <code>/altitudes-livres</code>, <code>/vagas-livres</code></td><td>Gateway: <code>503</code>/<code>504 SERVICO_INDISPONIVEL</code> se a gestão cair. Gestão → Cadastro: timeout <code>2s</code>/<code>3s</code>; <code>404</code> vira <code>NAO_ENCONTRADO</code> e falha de rede/5xx vira <code>503 SERVICO_INDISPONIVEL</code>.</td></tr>
+    <tr><td><code>/api/cadastro/**</code></td><td><code>lb://cadastromalha</code></td><td><code>POST/GET /aeroportos</code>, <code>GET /aeroportos/{codigo}</code>, <code>GET /aeroportos/{codigo}/vagas</code>, <code>POST/GET /aerovias?origem=&amp;destino=</code>, <code>GET /aerovias/{id}</code></td><td><code>409 RECURSO_DUPLICADO</code> para código/id repetido; <code>404</code> se aeroporto da aerovia não existir; <code>422</code> se origem = destino.</td></tr>
+    <tr><td><code>/api/registro/**</code></td><td><code>lb://registroaprovacoes</code></td><td><code>GET /aprovacoes</code>, <code>GET /aprovacoes/{planoId}</code></td><td><code>200 OK</code> com snapshot histórico completo ou <code>404 NAO_ENCONTRADO</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>4.2 Mensageria RabbitMQ, Outbox Transacional e Consistência Eventual</h2>
 <ol class="passos">
-<li>O controlador chama <code>AprovarPlanoUseCase</code>, que abre a transação e carrega o plano com
-<code>SELECT … FOR UPDATE</code>.</li>
-<li>Chama <code>plano.aprovar(reservas)</code>, que revalida o plano (mesma regra do UC06) com a ocupação atual informada
-por <code>GestaoReservas</code>; se houver violações, responde 422 com a lista e o plano continua EM_EDICAO.</li>
-<li>Se válido, o plano passa a APROVADO e é salvo; em seguida <code>reservas.reservar(plano)</code> (implementado pelo
-<code>ReservaService</code>) gera uma reserva por slot e as grava com <code>flush()</code>.</li>
-<li>Se uma aprovação concorrente tomou algum recurso, a restrição UNIQUE falha, o adaptador converte em
-<code>ConflitoReservaException</code> (409) e a transação inteira é desfeita: nenhuma reserva parcial permanece.</li>
-<li>Caso contrário, commit e resposta 200 com as reservas.</li>
+  <li><strong>Unidade transacional local da aprovação:</strong> em <code>AprovarPlanoUseCase</code>, mudar o plano para
+  <code>APROVADO</code>, gravar as reservas por slot (com <code>flush()</code>) e inserir o evento em
+  <code>evento_aprovacao_outbox</code> (<code>status = PENDENTE</code>) ocorrem na mesma transação local PostgreSQL.
+  Rascunhos, validações (UC06) e aprovações recusadas (422/409) jamais gravam no outbox.</li>
+  <li><strong>Confirmação de publicação (Publisher Confirms):</strong> o <code>OutboxRelayScheduler</code> envia mensagens
+  <code>PERSISTENT</code> para <code>planos.aprovacoes.exchange</code> (routing key <code>plano.aprovado</code>) com
+  <code>CorrelationData</code>. Somente quando o RabbitMQ devolve <code>ACK</code> o item muda para <code>PUBLICADO</code>;
+  se o broker estiver indisponível ou devolver <code>NACK</code>, o item fica em <code>FALHA_ENVIO</code> com diagnóstico
+  em <code>ultimo_erro</code> (consultável em <code>GET /api/gestao/planos/outbox</code>) e é reenviado automaticamente.</li>
+  <li><strong>Fila durável, confirmação manual e DLQ:</strong> a fila <code>planos.aprovacoes.registro.queue</code> é
+  durável; se <code>registro-aprovacoes</code> estiver parado, novas aprovações continuam normalmente e as mensagens
+  aguardam no broker. Ao consumir, o serviço só envia <code>basicAck</code> após o commit no seu banco; falhas de banco
+  fazem <code>basicNack(requeue=true)</code> e JSON malformado vai para <code>planos.aprovacoes.registro.dlq</code>.</li>
+  <li><strong>Idempotência e preservação histórica:</strong> o <code>eventoId</code> é determinístico por <code>planoId</code>
+  (<code>UUID.nameUUIDFromBytes</code>) — inclusive para os planos aprovados da carga inicial — e o banco do registro
+  impõe <code>UNIQUE (evento_id)</code> e <code>UNIQUE (plano_id)</code>. Cancelamentos futuros liberam reservas na gestão,
+  mas mantêm intacto o histórico da aprovação no registro.</li>
 </ol>
-<p>Edição, cancelamento e abandono usam o mesmo bloqueio do plano. Uma edição que chega durante a aprovação espera o
-fim da transação, encontra o plano APROVADO e recebe 409, então o percurso aprovado é sempre o que gerou as
-reservas.</p>
 
-<h2>3.5 Estrutura do projeto</h2>
-<pre class="arvore">src/
-├── main/
-│   ├── java/br/pucrs/projarc/gestaoplanosvoo/
-│   │   ├── domain/                     # Java puro, sem Spring nem JPA
-│   │   │   ├── model/                  # PlanoDeVoo, Trecho, Pouso, Aerovia, Aeroporto, Vaga,
-│   │   │   │   │                       # Piloto, SituacaoPlano, Altitude, SlotHorario,
-│   │   │   │   │                       # ResultadoValidacao, Violacao, CodigoViolacao
-│   │   │   │   ├── aeronave/           # Aeronave + subclasses, RegraOperacao (Strategy) e
-│   │   │   │   │                       # AltitudesPermitidas, AltitudeMinima, JanelaHoraria
-│   │   │   │   └── reserva/            # Reserva, ReservaAerovia, ReservaVaga
-│   │   │   ├── service/                # GestaoReservas (interface) e ReservaService
-│   │   │   ├── repository/             # Portas: PlanoDeVooRepositoryPort, ReservaRepositoryPort,
-│   │   │   │                           # MalhaRepositoryPort, VerificadorDisponibilidade
-│   │   │   └── exception/              # Exceções de domínio (sem HTTP)
-│   │   ├── application/
-│   │   │   ├── dto/{request,response}/ # Contratos da API
-│   │   │   └── usecases/               # um por caso de uso: ConsultarMalha, CriarPlano,
-│   │   │                               # EditarPercurso, ConsultarAltitudesLivres,
-│   │   │                               # ConsultarVagasLivres, ValidarPlano, AprovarPlano,
-│   │   │                               # ConsultarPlano, ListarPlanos, AbandonarPlano, CancelarPlano
-│   │   └── infrastructure/
-│   │       ├── api/                    # PlanoDeVooController, MalhaRecursosController
-│   │       │                           # + exception/ApiExceptionHandler
-│   │       ├── persistence/            # entities/, repositories/, adapters/, mappers/
-│   │       └── config/                 # RelogioConfig, OpenApiConfig, ServicosDominioConfig,
-│   │                                   # DadosIniciaisRunner
-│   └── resources/
-│       ├── application.yml
-│       └── db/migration/               # V1__schema, V2__malha_inicial, V3__frota_pilotos
-└── test/                               # 77 testes de unidade (domain, application)
-                                        # + 24 de integração (Testcontainers)</pre>
-<p><code>domain/</code> contém as regras puras e as portas de saída; <code>application/</code> orquestra os fluxos e define as
-transações sem acessar o banco diretamente; <code>infrastructure/</code> contém os adaptadores de entrada (REST) e saída
-(JPA/PostgreSQL), a configuração e a carga inicial.</p>
+<h2>4.3 Estrutura do Repositório e Verificação Automatizada</h2>
+<pre class="arvore">PlanosDeVoo/
+├── pom.xml, src/                        # Backend de Gestão de Planos (:8081, DB planosvoo)
+│   └── resources/db/migration/          # V1..V3 (Parte 1), V4 (sem FKs malha), V5 (drop malha), V6 (outbox)
+├── infra/
+│   ├── eureka-server/                   # Servidor de descoberta Netflix Eureka (:8761)
+│   ├── api-gateway/                     # Spring Cloud Gateway (:8080) + CircuitBreaker + Fallback RFC 7807
+│   └── postgres/init-databases.sql      # Criação isolada dos bancos planosvoo, cadastromalha e registroaprovacoes
+├── servicos/
+│   ├── cadastro-malha/                  # Microsserviço de Cadastro da Rede Aérea (:8082, DB cadastromalha)
+│   └── registro-aprovacoes/             # Microsserviço de Registro de Aprovações (:8083, DB registroaprovacoes)
+├── docker-compose.yml                   # PostgreSQL 16 + RabbitMQ 3.13 Management (:5672 / :15672)
+└── docs/                                # arquitetura.pdf, c4.md, contratos.md, decisoes.md, demo.http, *.puml</pre>
 
-<h2>3.6 Persistência e dados iniciais</h2>
-<p>PostgreSQL 16, esquema e dados versionados pelo Flyway (<code>ddl-auto: none</code>). <code>V1</code> cria as tabelas e
-restrições (incluindo os UNIQUE das reservas e CHECKs de altitude e slot em hora cheia); <code>V2</code> carrega a malha do
-enunciado (POA 41, FLN 16, CWB 26 e GRU 115 vagas; aerovias R1 a R8); <code>V3</code> carrega 4 pilotos e 6 aeronaves (duas
-por categoria). Na primeira execução, o <code>DadosIniciaisRunner</code> cria os planos iniciais pelos casos de uso, de modo
-que as reservas são sempre consequência de planos aprovados. <strong>Data de referência: 2026-12-01</strong>; nesse dia
-7 das 8 aerovias têm alguma ocupação (mínimo exigido: 5) e a R6 fica livre. Os dados persistem entre reinicializações
-(volume <code>pgdata</code>).</p>
-<table class=""><thead><tr><th>Plano</th><th>Situação</th><th>Resumo</th></tr></thead><tbody><tr><td>1</td><td>APROVADO</td><td>PR-AZA POA→GRU por R2 a 30.000 pés, 08:10→09:12, pouso GRU vaga 1</td></tr><tr><td>2</td><td>APROVADO</td><td>PP-JAT POA→FLN (sobrevoo)→CWB por R1/R4 a 26.000, 14:00→15:02, pouso CWB vaga 1</td></tr><tr><td>3</td><td>APROVADO</td><td>PR-CGA (carga) GRU→CWB→FLN por R7/R5 a 32.000, 01:00→02:17</td></tr><tr><td>4</td><td>APROVADO</td><td>PR-GOB FLN→POA por R8 a 29.000, 10:30→10:57</td></tr><tr><td>5</td><td>APROVADO</td><td>PR-AZA GRU→POA por R3 a 30.000, 18:00→19:02</td></tr><tr><td>6</td><td>APROVADO em 2026-09-01</td><td>Voo já executado: não pode ser cancelado</td></tr><tr><td>7</td><td>EM_EDICAO</td><td>PP-LEN POA→FLN→CWB em sobrevoo: 608 km > 595 km (autonomia)</td></tr><tr><td>8</td><td>ABANDONADO</td><td>PP-JAT POA→FLN por R1 a 27.000, 20:00; nunca teve reservas</td></tr><tr><td>9</td><td>CANCELADO</td><td>PR-AZA CWB→GRU por R6 a 31.000, 12:00→12:26; aprovado e cancelado, reservas liberadas</td></tr></tbody></table>
+<p><strong>Suíte automatizada:</strong> 83 testes rápidos na gestão (domínio, disponibilidade, adaptador HTTP com simulação
+de <code>404</code>, <code>503</code> e timeout, e relay do Outbox com queda/retomada do broker) + 24 testes de integração
+com PostgreSQL 16 (<code>PlanoDeVooIT</code>), 4 testes de API/persistência em <code>cadastro-malha</code>, 2 testes
+de consumo AMQP/idempotência/DLQ em <code>registro-aprovacoes</code>, 5 testes de roteamento/fallback no
+<code>api-gateway</code> e 1 teste de subida no <code>eureka-server</code>.</p>
 
-<h2>3.7 Decisões de implementação</h2>
-<p>Resumo das decisões I1–I23 (alternativas e justificativas completas em <code>docs/decisoes.md</code>), que complementam
-D1–D7:</p>
-<table class=""><thead><tr><th>#</th><th>Decisão</th></tr></thead><tbody><tr><td>I1</td><td>Sem casos de uso de cadastro: malha, pilotos e frota entram por script Flyway; a consulta fica na API (UC01)</td></tr><tr><td>I2</td><td>Duração arredondada para cima ao minuto inteiro (BigDecimal)</td></tr><tr><td>I3</td><td>Intervalos semiabertos [início, fim) para slots</td></tr><tr><td>I4</td><td>Edição progressiva: POST no fim; PUT e DELETE por ordem, com renumeração</td></tr><tr><td>I5</td><td>Planos iniciais criados pelos próprios casos de uso (DadosIniciaisRunner)</td></tr><tr><td>I6</td><td>Exclusividade garantida por UNIQUE no banco + flush() na aprovação</td></tr><tr><td>I7</td><td>Lock pessimista do plano em toda operação que o altera (edição, aprovação, cancelamento e abandono); @Version como segunda barreira</td></tr><tr><td>I8</td><td>Entidades JPA separadas das entidades de domínio</td></tr><tr><td>I9</td><td>Regras de operação declaradas pela subclasse da aeronave (Strategy)</td></tr><tr><td>I10</td><td>Validação acumulativa; aprovação revalida com a disponibilidade do momento</td></tr><tr><td>I11</td><td>Vaga procurada no aeroporto de destino da aerovia do trecho</td></tr><tr><td>I12</td><td>Clock injetável, com opção de relógio fixo</td></tr><tr><td>I13</td><td>Data de referência 2026-12-01</td></tr><tr><td>I14</td><td>Hierarquia de aeronaves em tabela única</td></tr><tr><td>I15</td><td>Esquema controlado só pelo Flyway (ddl-auto: none)</td></tr><tr><td>I16</td><td>Erros em RFC 7807 (ProblemDetail) com código estável</td></tr><tr><td>I17</td><td>Spring Boot 3.5 / Java 21</td></tr><tr><td>I18</td><td>Disponibilidade: livre em todos os slots do período, com uma consulta de reservas por recurso</td></tr><tr><td>I19</td><td>Listagem de planos devolve um resumo; o detalhe fica em GET /planos/{id}</td></tr><tr><td>I20</td><td>Abandono como transição de estado (POST /abandono), com o mesmo bloqueio do cancelamento</td></tr><tr><td>I21</td><td>Carga inicial inclui um plano abandonado e um cancelado</td></tr><tr><td>I22</td><td>A aprovação não exige partida futura; só o cancelamento depende do relógio</td></tr><tr><td>I23</td><td>Reservas separadas do plano: os casos de uso dependem da interface GestaoReservas, recebida por injeção de dependência e implementada pelo serviço de domínio ReservaService, o único que usa o ReservaRepositoryPort; o AprovarPlanoUseCase não recebe outro caso de uso</td></tr></tbody></table>
-
-<h2>3.8 Qualidade e verificação</h2>
-<p><strong>77 testes de unidade</strong> (sem Spring nem banco) cobrem tempo e chegada, slots (incluindo os exemplos
-do enunciado), altitude, regras por categoria (inclusive carga terminando às 06:00 e cruzando a meia-noite), autonomia
-(inclusive exatamente no limite de 85%), percurso, pousos, disponibilidade, ciclo de vida e as consultas de altitudes
-e vagas livres e o serviço de reservas.</p>
-<p><strong>24 testes de integração</strong> com PostgreSQL real (Testcontainers) cobrem: validar não cria reservas;
-aprovação com violação não grava nada; duas aprovações concorrentes do mesmo slot resultam em uma aprovada e um 409 sem
-reserva parcial; uma edição concorrente com a aprovação espera o bloqueio e recebe 409 sem alterar o percurso
-aprovado; cancelar plano futuro libera as reservas; cancelar plano passado responde 409; editar plano aprovado
-responde 409; abandono e listagem pelas quatro situações; altitudes e vagas livres contra a carga inicial; consultas da
-malha e da frota; e os erros 400, 404 e 422 da API. A API é documentada em OpenAPI (<code>/swagger-ui.html</code>) e o
-roteiro de demonstração está em <code>docs/demo.http</code>.</p>
-
-<h2>3.9 Evolução prevista</h2>
-<p>Novas categorias de aeronave exigem uma subclasse de domínio, uma entidade e um ramo no <code>MalhaMapper</code> (e, para
-exibir os campos próprios na API, um ramo em <code>AeronaveDetalheResponse</code>); novas regras, uma classe que implementa
-<code>RegraOperacao</code>; novos aeroportos e aerovias, uma nova migração Flyway, sem alterar código. Se o cadastro pela API
-vier a ser exigido, ele entra como novos casos de uso em <code>application/usecases</code>, usando as mesmas portas, sem
-oferecer alteração nem exclusão de aerovias.</p>
-
-<h1>Apêndice — Código PlantUML</h1>
-<h2>Modelo de domínio</h2>
-<pre>@startuml
-skinparam classAttributeIconSize 0
-hide empty members
-interface RegraOperacao {
-  +permite(alt : Altitude, ini : LocalDateTime, fim : LocalDateTime) : boolean
-}
-abstract class Aeronave {
-  prefixo : String
-  velocidadeCruzeiroKmh : double
-  autonomiaKm : double
-  +autonomiaSegura() : double
-  +podeOperar(alt : Altitude, ini : LocalDateTime, fim : LocalDateTime) : boolean
-}
-note top of Aeronave : prefixo é único
-class AeronaveParticular {
-  empresaManutencao : String
-}
-class AeronavePassageiros {
-  companhiaAerea : String
-  capacidadePassageiros : int
-}
-class AeronaveCarga {
-  companhiaAerea : String
-  capacidadeToneladas : double
-}
-Aeronave &lt;|-- AeronaveParticular
-Aeronave &lt;|-- AeronavePassageiros
-Aeronave &lt;|-- AeronaveCarga
-Aeronave &quot;*&quot; --&gt; &quot;1..*&quot; RegraOperacao : regras
-class Piloto {
-  id : Long
-  nome : String
-}
-enum SituacaoPlano {
-  EM_EDICAO
-  APROVADO
-  CANCELADO
-  ABANDONADO
-}
-class PlanoDeVoo {
-  id : Long
-  dataHoraPartida : LocalDateTime
-  situacao : SituacaoPlano
-  origem : Aeroporto
-  destino : Aeroporto
-  +validar() : ResultadoValidacao
-  +aprovar()
-  +cancelar()
-  +abandonar()
-}
-PlanoDeVoo &quot;*&quot; --&gt; &quot;1&quot; Piloto
-PlanoDeVoo &quot;*&quot; --&gt; &quot;1&quot; Aeronave : aeronave
-PlanoDeVoo ..&gt; SituacaoPlano
-class Trecho {
-  ordem : int
-  altitude : Altitude
-  horarioEntrada : LocalDateTime
-  /horarioChegada : LocalDateTime
-  +slots() : List&lt;SlotHorario&gt;
-}
-note right of Trecho : /horarioChegada é\ncalculado pelo sistema
-class Pouso {
-  permanenciaMin : int
-  +slots() : List&lt;SlotHorario&gt;
-}
-PlanoDeVoo &quot;1&quot; *-- &quot;1..*&quot; Trecho : percurso [ordenado]
-Trecho &quot;1&quot; *-- &quot;0..1&quot; Pouso
-note right of Pouso : ausente = sobrevoo
-class Aerovia {
-  id : String
-  distanciaKm : double
-  +duracao(velKmh : double) : Duration
-}
-note top of Aerovia : id é único; imutável
-class Aeroporto {
-  codigo : String
-  nome : String
-}
-note top of Aeroporto : codigo é único
-class Vaga {
-  numero : int
-}
-Trecho &quot;*&quot; --&gt; &quot;1&quot; Aerovia
-Aerovia &quot;*&quot; --&gt; &quot;1&quot; Aeroporto : origem
-Aerovia &quot;*&quot; --&gt; &quot;1&quot; Aeroporto : destino
-Aeroporto &quot;1&quot; *-- &quot;1..*&quot; Vaga
-Pouso &quot;*&quot; --&gt; &quot;1&quot; Vaga : vaga pretendida
-abstract class Reserva {
-  slot : SlotHorario
-}
-class ReservaAerovia {
-  aerovia : Aerovia
-  altitude : Altitude
-}
-class ReservaVaga {
-  vaga : Vaga
-}
-Reserva &lt;|-- ReservaAerovia
-Reserva &lt;|-- ReservaVaga
-PlanoDeVoo &quot;1&quot; --&gt; &quot;0..*&quot; Reserva : reservas
-note bottom of ReservaAerovia : único (aerovia, altitude, slot)
-note bottom of ReservaVaga : único (vaga, slot)
-@enduml</pre>
-<h2>Casos de uso</h2>
-<pre>@startuml
-left to right direction
-actor &quot;Operador de Voo&quot; as Operador
-rectangle &quot;Sistema de Gestão de Planos de Voo&quot; {
-  usecase &quot;UC01 Consultar malha e recursos&quot; as UC01
-  usecase &quot;UC02 Criar plano&quot; as UC02
-  usecase &quot;UC03 Editar percurso&quot; as UC03
-  usecase &quot;UC04 Ver altitudes livres&quot; as UC04
-  usecase &quot;UC05 Ver vagas livres&quot; as UC05
-  usecase &quot;UC06 Validar plano&quot; as UC06
-  usecase &quot;UC07 Aprovar plano&quot; as UC07
-  usecase &quot;UC08 Consultar plano&quot; as UC08
-  usecase &quot;UC09 Listar por situação&quot; as UC09
-  usecase &quot;UC10 Abandonar plano&quot; as UC10
-  usecase &quot;UC11 Cancelar plano&quot; as UC11
-}
-Operador --&gt; UC01
-Operador --&gt; UC02
-Operador --&gt; UC03
-Operador --&gt; UC04
-Operador --&gt; UC05
-Operador --&gt; UC06
-Operador --&gt; UC07
-Operador --&gt; UC08
-Operador --&gt; UC09
-Operador --&gt; UC10
-Operador --&gt; UC11
-UC07 .&gt; UC06 : &lt;&lt;include&gt;&gt;
-@enduml</pre>
-<h2>C4 nível 1</h2>
-<pre>@startuml
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
-
-UpdateElementStyle(&quot;person&quot;, $bgColor=&quot;#4A148C&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#311B92&quot;)
-UpdateElementStyle(&quot;system&quot;, $bgColor=&quot;#7B1FA2&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#4A148C&quot;)
-UpdateRelStyle($lineColor=&quot;#6A1B9A&quot;, $textColor=&quot;#4A148C&quot;)
-
-Person(operador, &quot;Operador de Voo&quot;, &quot;Responsável pelo planejamento, validação, aprovação, abandono e cancelamento de planos de voo.&quot;)
-System(sistemaVoos, &quot;Sistema de Gestão de Planos de Voo&quot;, &quot;Backend com API REST: elaboração de percursos, validação de regras de operação e reserva atômica de slots.&quot;)
-
-Rel(operador, sistemaVoos, &quot;Consulta malha e disponibilidade; elabora percurso, valida, aprova, abandona e cancela planos de voo&quot;, &quot;HTTPS / JSON&quot;)
-@enduml</pre>
-<h2>C4 nível 2</h2>
-<pre>@startuml
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
-
-UpdateElementStyle(&quot;person&quot;, $bgColor=&quot;#4A148C&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#311B92&quot;)
-UpdateElementStyle(&quot;external_system&quot;, $bgColor=&quot;#9E9E9E&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#616161&quot;)
-UpdateElementStyle(&quot;container&quot;, $bgColor=&quot;#7B1FA2&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#4A148C&quot;)
-UpdateElementStyle(&quot;containerDb&quot;, $bgColor=&quot;#311B92&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#1A237E&quot;)
-UpdateRelStyle($lineColor=&quot;#6A1B9A&quot;, $textColor=&quot;#4A148C&quot;)
-
-Person(operador, &quot;Operador de Voo&quot;, &quot;Usuário do sistema&quot;)
-
-&#x27; Correção: o cliente fica FORA da fronteira do sistema; o escopo do trabalho é só o backend.
-System_Ext(cliente, &quot;Cliente HTTP / Swagger UI&quot;, &quot;Swagger UI servido pela API, VS Code REST Client (docs/demo.http), curl ou Postman&quot;)
-
-System_Boundary(c1, &quot;Sistema de Gestão de Planos de Voo&quot;) {
-    Container(api, &quot;Backend API&quot;, &quot;Java 21 / Spring Boot 3.5&quot;, &quot;API REST (UC01 a UC11), validação de domínio, controle transacional das reservas e documentação OpenAPI.&quot;)
-    ContainerDb(db, &quot;Banco de Dados Relacional&quot;, &quot;PostgreSQL 16 (Docker Compose)&quot;, &quot;Malha, vagas, frota, pilotos, planos, trechos e reservas por slot com restrições UNIQUE. Esquema e carga pelo Flyway.&quot;)
-}
-
-Rel(operador, cliente, &quot;Usa&quot;)
-Rel(cliente, api, &quot;Requisições REST&quot;, &quot;JSON / HTTP :8080&quot;)
-Rel(api, db, &quot;Lê e grava dados e reservas&quot;, &quot;JDBC / JPA :5432&quot;)
-@enduml</pre>
-<h2>C4 nível 3</h2>
-<pre>@startuml
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
-
-UpdateElementStyle(&quot;component&quot;, $bgColor=&quot;#8E24AA&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#5E35B1&quot;)
-UpdateElementStyle(&quot;containerDb&quot;, $bgColor=&quot;#311B92&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#1A237E&quot;)
-UpdateElementStyle(&quot;external_system&quot;, $bgColor=&quot;#9E9E9E&quot;, $fontColor=&quot;#ffffff&quot;, $borderColor=&quot;#616161&quot;)
-UpdateRelStyle($lineColor=&quot;#6A1B9A&quot;, $textColor=&quot;#4A148C&quot;)
-
-System_Ext(cliente, &quot;Cliente HTTP / Swagger UI&quot;)
-
-Container_Boundary(api, &quot;Backend API (Spring Boot)&quot;) {
-    Boundary(infraApi, &quot;infrastructure/api&quot;) {
-        Component(planoCtrl, &quot;PlanoDeVooController&quot;, &quot;Spring REST Controller&quot;, &quot;POST /planos, /trechos, /validacao, /aprovacao, /abandono, /cancelamento; GET /planos, /planos/{id}&quot;)
-        Component(malhaCtrl, &quot;MalhaRecursosController&quot;, &quot;Spring REST Controller&quot;, &quot;GET /aeroportos, /aerovias, /pilotos, /aeronaves; /altitudes-livres, /vagas-livres&quot;)
-        Component(handler, &quot;ApiExceptionHandler&quot;, &quot;@RestControllerAdvice&quot;, &quot;Exceções -&gt; RFC 7807 (400, 404, 409, 422)&quot;)
-    }
-    Boundary(app, &quot;application/usecases&quot;) {
-        Component(criarUC, &quot;CriarPlanoUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC02: cria plano EM_EDICAO&quot;)
-        Component(editarUC, &quot;EditarPercursoUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC03: inclui, altera e remove trechos&quot;)
-        Component(validarUC, &quot;ValidarPlanoUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC06: valida sem gravar&quot;)
-        Component(aprovarUC, &quot;AprovarPlanoUseCase&quot;, &quot;Application Use Case, @Transactional&quot;, &quot;UC07: revalida e reserva tudo ou nada&quot;)
-        Component(cancelarUC, &quot;CancelarPlanoUseCase&quot;, &quot;Application Use Case, @Transactional&quot;, &quot;UC11: cancela e libera reservas&quot;)
-        Component(consultarUC, &quot;ConsultarPlanoUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC08: plano com trechos e reservas&quot;)
-        Component(listarUC, &quot;ListarPlanosUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC09: planos por situação&quot;)
-        Component(abandonarUC, &quot;AbandonarPlanoUseCase&quot;, &quot;Application Use Case, @Transactional&quot;, &quot;UC10: plano em edição -&gt; ABANDONADO&quot;)
-        Component(malhaUC, &quot;ConsultarMalhaUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC01: malha, pilotos e frota&quot;)
-        Component(altitudesUC, &quot;ConsultarAltitudesLivresUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC04: altitudes livres no período&quot;)
-        Component(vagasUC, &quot;ConsultarVagasLivresUseCase&quot;, &quot;Application Use Case&quot;, &quot;UC05: vagas livres no período&quot;)
-    }
-    Boundary(dom, &quot;domain&quot;) {
-        Component(dominio, &quot;Modelo de Domínio&quot;, &quot;model/, model/aeronave/, model/reserva/&quot;, &quot;PlanoDeVoo (raiz), Trecho, Pouso, Aerovia, Aeroporto, Vaga, Altitude, SlotHorario, Aeronave + RegraOperacao (Strategy), Reserva&quot;)
-        Component(gestaoRes, &quot;GestaoReservas&quot;, &quot;Interface do serviço&quot;, &quot;Única porta dos casos de uso para as reservas&quot;)
-        Component(reservaSvc, &quot;ReservaService&quot;, &quot;Serviço de domínio&quot;, &quot;Implementa GestaoReservas: gera, grava e libera reservas; informa a ocupação&quot;)
-        Component(planoPort, &quot;PlanoDeVooRepositoryPort&quot;, &quot;Porta (interface)&quot;, &quot;Persistência do agregado&quot;)
-        Component(reservaPort, &quot;ReservaRepositoryPort&quot;, &quot;Porta (interface)&quot;, &quot;Persistência das reservas (usada só pelo ReservaService)&quot;)
-        Component(malhaPort, &quot;MalhaRepositoryPort&quot;, &quot;Porta (interface)&quot;, &quot;Aeroportos, aerovias, pilotos e frota&quot;)
-    }
-    Boundary(infraPers, &quot;infrastructure/persistence&quot;) {
-        Component(planoAd, &quot;PlanoDeVooRepositoryAdapter&quot;, &quot;Adapter + PlanoMapper&quot;, &quot;Entidades JPA &lt;-&gt; agregado; SELECT ... FOR UPDATE&quot;)
-        Component(reservaAd, &quot;ReservaRepositoryAdapter&quot;, &quot;Adapter&quot;, &quot;INSERT + flush; UNIQUE violada -&gt; ConflitoReservaException&quot;)
-        Component(malhaAd, &quot;MalhaRepositoryAdapter&quot;, &quot;Adapter + MalhaMapper&quot;, &quot;Leitura da malha e da frota&quot;)
-    }
-    Boundary(infraCfg, &quot;infrastructure/config&quot;) {
-        Component(clock, &quot;RelogioConfig&quot;, &quot;@Configuration&quot;, &quot;java.time.Clock injetável (app.relogio-fixo)&quot;)
-        Component(svcCfg, &quot;ServicosDominioConfig&quot;, &quot;@Configuration&quot;, &quot;@Bean GestaoReservas = new ReservaService (injeção de dependência)&quot;)
-        Component(runner, &quot;DadosIniciaisRunner&quot;, &quot;ApplicationRunner&quot;, &quot;Cria e aprova os planos iniciais pelos casos de uso&quot;)
-    }
-}
-
-ContainerDb(db, &quot;Banco de Dados&quot;, &quot;PostgreSQL 16&quot;)
-
-Rel(cliente, planoCtrl, &quot;JSON / HTTP&quot;)
-Rel(planoCtrl, criarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, editarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, validarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, aprovarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, cancelarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, consultarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, listarUC, &quot;Invoca&quot;)
-Rel(planoCtrl, abandonarUC, &quot;Invoca&quot;)
-Rel(cliente, malhaCtrl, &quot;JSON / HTTP&quot;)
-Rel(malhaCtrl, malhaUC, &quot;Invoca&quot;)
-Rel(malhaCtrl, altitudesUC, &quot;Invoca&quot;)
-Rel(malhaCtrl, vagasUC, &quot;Invoca&quot;)
-
-Rel(criarUC, dominio, &quot;PlanoDeVoo.criar&quot;)
-Rel(editarUC, dominio, &quot;adicionar/alterar/removerTrecho&quot;)
-Rel(validarUC, dominio, &quot;PlanoDeVoo.validar&quot;)
-Rel(aprovarUC, dominio, &quot;PlanoDeVoo.aprovar (revalida e muda a situação)&quot;)
-Rel(cancelarUC, dominio, &quot;PlanoDeVoo.cancelar&quot;)
-Rel(cancelarUC, clock, &quot;agora&quot;)
-Rel(abandonarUC, dominio, &quot;PlanoDeVoo.abandonar&quot;)
-
-Rel(criarUC, malhaPort, &quot;Usa&quot;)
-Rel(editarUC, malhaPort, &quot;Usa&quot;)
-Rel(criarUC, planoPort, &quot;Usa&quot;)
-Rel(editarUC, planoPort, &quot;Bloqueia e salva&quot;)
-Rel(validarUC, gestaoRes, &quot;Consulta ocupação&quot;)
-Rel(aprovarUC, planoPort, &quot;Bloqueia e salva&quot;)
-Rel(aprovarUC, gestaoRes, &quot;reservar(plano)&quot;)
-Rel(cancelarUC, gestaoRes, &quot;liberar(id)&quot;)
-Rel(consultarUC, gestaoRes, &quot;Reservas do plano&quot;)
-Rel(listarUC, gestaoRes, &quot;Reservas do plano&quot;)
-Rel_U(reservaSvc, gestaoRes, &quot;Implementa&quot;)
-Rel(reservaSvc, reservaPort, &quot;Usa&quot;)
-Rel(svcCfg, reservaSvc, &quot;Cria o bean (exposto como GestaoReservas)&quot;)
-Rel(consultarUC, planoPort, &quot;Usa&quot;)
-Rel(listarUC, planoPort, &quot;Usa&quot;)
-Rel(abandonarUC, planoPort, &quot;Bloqueia e salva&quot;)
-Rel(malhaUC, malhaPort, &quot;Usa&quot;)
-Rel(altitudesUC, malhaPort, &quot;Usa&quot;)
-Rel(altitudesUC, gestaoRes, &quot;Reservas do período&quot;)
-Rel(vagasUC, malhaPort, &quot;Usa&quot;)
-Rel(vagasUC, gestaoRes, &quot;Reservas do período&quot;)
-Rel(runner, criarUC, &quot;Invoca&quot;)
-Rel(runner, editarUC, &quot;Invoca&quot;)
-Rel(runner, aprovarUC, &quot;Invoca&quot;)
-Rel(runner, abandonarUC, &quot;Invoca&quot;)
-Rel(runner, cancelarUC, &quot;Invoca&quot;)
-
-Rel_U(planoAd, planoPort, &quot;Implementa&quot;)
-Rel_U(reservaAd, reservaPort, &quot;Implementa&quot;)
-Rel_U(malhaAd, malhaPort, &quot;Implementa&quot;)
-Rel(planoAd, db, &quot;SQL / JPA&quot;)
-Rel(reservaAd, db, &quot;SQL / JPA&quot;)
-Rel(malhaAd, db, &quot;SQL / JPA&quot;)
-@enduml</pre>
+<h2>4.4 Síntese das Decisões Arquiteturais da Parte 2 (detalhes em <code>docs/decisoes.md</code>)</h2>
+<table>
+  <thead><tr><th>#</th><th>Decisão</th><th>Justificativa Principal</th></tr></thead>
+  <tbody>
+    <tr><td>M0</td><td>Divisão em <code>MalhaAereaPort</code>, <code>FrotaPilotosRepositoryPort</code> e <code>PublicadorAprovacaoPort</code> + remoção de FKs da malha (Etapa 1)</td><td>Permitiu extrair cadastro (HTTP) e registro (RabbitMQ) nas Etapas 3 e 4 sem alterar uma linha das regras de negócio ou dos casos de uso.</td></tr>
+    <tr><td>M1</td><td>Rotas com prefixo por serviço no Gateway (<code>/api/gestao</code>, <code>/api/cadastro</code>, <code>/api/registro</code>) + <code>CircuitBreaker</code> (Etapa 2)</td><td>Separa claramente recursos homônimos (ex.: cadastro de aeroporto vs. vagas livres na gestão) e padroniza erros 503/504 em RFC 7807.</td></tr>
+    <tr><td>M2</td><td><code>MalhaAereaHttpAdapter</code> com <code>@LoadBalanced RestClient</code>, timeouts curtos e tradução 404 vs. 503 (Etapa 3)</td><td>Impede aprovar planos sem dados válidos da malha e diferencia erro do cliente (recurso inexistente) de falha de infraestrutura.</td></tr>
+    <tr><td>M3</td><td>Outbox Transacional + <em>Publisher Confirms</em> no produtor e <em>Manual ACK</em> + idempotência no consumidor (Etapa 4)</td><td>Elimina perda de eventos entre banco e broker sem exigir transação distribuída (2PC) e absorve reentregas sem duplicar registros.</td></tr>
+  </tbody>
+</table>
 
 </body>
 </html>

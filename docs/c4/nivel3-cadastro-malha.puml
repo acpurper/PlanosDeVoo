@@ -1,0 +1,38 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(gateway, "API Gateway", "Spring Cloud Gateway :8080")
+Container_Ext(gestao, "Gestão de Planos", "Spring Boot :8081")
+ContainerDb_Ext(dbCadastro, "Banco do Cadastro", "PostgreSQL (cadastromalha)")
+
+Container_Boundary(cadastro, "Cadastro da Malha (cadastro-malha :8082)") {
+    Component(ctrlAero, "AeroportoController", "REST Controller", "POST/GET /aeroportos, GET /aeroportos/{codigo}/vagas")
+    Component(ctrlVia, "AeroviaController", "REST Controller", "POST/GET /aerovias?origem=&destino=, GET /aerovias/{id}")
+    Component(handler, "ApiExceptionHandler", "@RestControllerAdvice", "RFC 7807: 400, 404, 409 RECURSO_DUPLICADO, 422")
+
+    Component(ucAero, "Cadastrar/ConsultarAeroportosUseCase", "Application Layer", "Valida unicidade e cria vagas numeradas 1..N")
+    Component(ucVia, "Cadastrar/ConsultarAeroviasUseCase", "Application Layer", "Valida existência de aeroportos, imutabilidade e filtros")
+
+    Component(dom, "Domínio da Malha", "Domain Layer", "Aeroporto, Vaga, Aerovia (imutável)")
+    Component(port, "CadastroMalhaRepositoryPort", "Domain Port", "Contrato de persistência da rede aérea")
+
+    Component(adapter, "CadastroMalhaRepositoryAdapter", "JPA Adapter", "Persiste aeroportos, vagas e aerovias via Spring Data JPA")
+    Component(runner, "DadosIniciaisMalhaRunner", "ApplicationRunner", "Popula POA, FLN, CWB, GRU e R1–R8 na 1ª inicialização")
+}
+
+Rel(gateway, ctrlAero, "HTTP/JSON")
+Rel(gateway, ctrlVia, "HTTP/JSON")
+Rel(gestao, ctrlAero, "HTTP/JSON síncrono")
+Rel(gestao, ctrlVia, "HTTP/JSON síncrono")
+
+Rel(ctrlAero, ucAero, "Invoca")
+Rel(ctrlVia, ucVia, "Invoca")
+Rel(runner, ucAero, "Carga inicial")
+Rel(runner, ucVia, "Carga inicial")
+Rel(ucAero, dom, "Instancia")
+Rel(ucVia, dom, "Instancia")
+Rel(ucAero, port, "Usa")
+Rel(ucVia, port, "Usa")
+Rel(adapter, port, "Implementa")
+Rel(adapter, dbCadastro, "SQL/JPA")
+@enduml

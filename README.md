@@ -99,6 +99,7 @@ O arquivo [`docs/demo.http`](docs/demo.http) cobre todos os fluxos pelo **API Ga
 
 | Documento | Conteúdo |
 |---|---|
+| [`docs/arquitetura.pdf`](docs/arquitetura.pdf) | Documento formal de arquitetura em PDF (fonte: [`docs/arquitetura.html`](docs/arquitetura.html)) com modelo de domínio distribuído, C4 Níveis 1 a 3, contratos, persistência e decisões |
 | [`docs/contratos.md`](docs/contratos.md) | Rotas do Gateway, contratos REST (`cadastro-malha`, `registro-aprovacoes`, `gestaoplanosvoo`), timeouts e contrato JSON/AMQP do RabbitMQ |
 | [`docs/c4.md`](docs/c4.md) e [`docs/c4/`](docs/c4/) | Diagramas C4 (Contexto, Contêineres com Eureka/Gateway/RabbitMQ/3 bancos, Componentes e sequência de aprovação + Outbox) |
 | [`docs/dominio.puml`](docs/dominio.puml) | Modelo de domínio atualizado separado nos três contextos delimitados |

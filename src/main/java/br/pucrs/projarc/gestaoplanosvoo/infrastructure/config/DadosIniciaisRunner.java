@@ -9,6 +9,8 @@ import br.pucrs.projarc.gestaoplanosvoo.application.usecases.AprovarPlanoUseCase
 import br.pucrs.projarc.gestaoplanosvoo.application.usecases.CancelarPlanoUseCase;
 import br.pucrs.projarc.gestaoplanosvoo.application.usecases.CriarPlanoUseCase;
 import br.pucrs.projarc.gestaoplanosvoo.application.usecases.EditarPercursoUseCase;
+import br.pucrs.projarc.gestaoplanosvoo.domain.exception.ServicoExternoIndisponivelException;
+import br.pucrs.projarc.gestaoplanosvoo.domain.repository.MalhaAereaPort;
 import br.pucrs.projarc.gestaoplanosvoo.domain.repository.PlanoDeVooRepositoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +29,7 @@ public class DadosIniciaisRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DadosIniciaisRunner.class);
 
     private final PlanoDeVooRepositoryPort planos;
+    private final MalhaAereaPort malha;
     private final CriarPlanoUseCase criar;
     private final EditarPercursoUseCase editar;
     private final AprovarPlanoUseCase aprovar;
@@ -35,11 +38,13 @@ public class DadosIniciaisRunner implements ApplicationRunner {
     private final Clock clock;
     private final LocalDate dia;
 
-    public DadosIniciaisRunner(PlanoDeVooRepositoryPort planos, CriarPlanoUseCase criar, EditarPercursoUseCase editar,
+    public DadosIniciaisRunner(PlanoDeVooRepositoryPort planos, MalhaAereaPort malha,
+                               CriarPlanoUseCase criar, EditarPercursoUseCase editar,
                                AprovarPlanoUseCase aprovar, AbandonarPlanoUseCase abandonar,
                                CancelarPlanoUseCase cancelar, Clock clock,
                                @Value("${app.data-referencia}") LocalDate dataReferencia) {
         this.planos = planos;
+        this.malha = malha;
         this.criar = criar;
         this.editar = editar;
         this.aprovar = aprovar;
@@ -55,6 +60,7 @@ public class DadosIniciaisRunner implements ApplicationRunner {
             log.info("Planos já existem no banco; carga inicial ignorada. Data de referência: {}", dia);
             return;
         }
+        aguardarCadastroMalhaDisponivel();
 
         // 1) PR-AZA POA->GRU por R2 a 30.000: 08:10 -> 09:12; pouso GRU-1 por 60 min.
         //    Reservas: R2/30000 08h e 09h; GRU-1 09h e 10h.
@@ -113,6 +119,24 @@ public class DadosIniciaisRunner implements ApplicationRunner {
 
         log.info("Carga inicial concluída: planos aprovados {} a {} em {}, plano {} executado em {}, plano {} em edição, "
                 + "plano {} abandonado e plano {} cancelado.", p1, p5, dia, p6, passado.toLocalDate(), p7, p8, p9);
+    }
+
+    private void aguardarCadastroMalhaDisponivel() {
+        for (int tentativa = 1; tentativa <= 15; tentativa++) {
+            try {
+                if (malha.buscarAeroporto("POA").isPresent()) {
+                    return;
+                }
+            } catch (ServicoExternoIndisponivelException e) {
+                log.info("Aguardando serviço cadastro-malha ficar disponível para a carga inicial ({}/15)...", tentativa);
+            }
+            try {
+                Thread.sleep(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
     }
 
     private Long plano(Long piloto, String aeronave, String origem, String destino, LocalDateTime partida) {
