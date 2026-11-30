@@ -399,6 +399,42 @@ a porta de reservas diretamente.
 - Introdução de `PublicadorAprovacaoPort` e do snapshot imutável `PlanoAprovadoEvento`, acionado dentro do
   `@Transactional` de `AprovarPlanoUseCase`.
 
+**Pontos que consultam a rede aérea.** `CriarPlanoUseCase` (origem e destino), `EditarPercursoUseCase`
+(aerovia de cada trecho e vaga de pouso), `ConsultarAltitudesLivresUseCase`, `ConsultarVagasLivresUseCase`,
+`ConsultarMalhaUseCase`, `DadosIniciaisRunner` e `PlanoMapper`, que reconstrói `Aeroporto` e `Aerovia` ao
+carregar um plano do banco. Todos passaram a depender só de `MalhaAereaPort`. Nenhum deles conhece JPA ou HTTP.
+
+**Limites transacionais identificados.**
+
+| Operação | Unidade transacional (local, `@Transactional`) | O que fica fora dela |
+|---|---|---|
+| Aprovação (`AprovarPlanoUseCase`) | Lock pessimista do plano (`buscarPorIdParaAtualizacao`) → revalidação com a ocupação do momento → estado `APROVADO` → gravação de todas as reservas de aerovia e vaga (`UNIQUE` + `flush`, I6) → chamada a `PublicadorAprovacaoPort`. Qualquer violação (`422`) ou conflito (`409`) desfaz tudo: não há reserva parcial nem aprovação pela metade. | O envio ao broker e a gravação no registro histórico (Etapa 4). As consultas à rede aérea acontecem antes, dentro do mesmo método, mas não fazem parte do commit. |
+| Cancelamento (`CancelarPlanoUseCase`) | Lock pessimista do plano → verificação de estado e de partida futura → estado `CANCELADO` → liberação das reservas do plano (`reservas.liberar`). | Nenhuma comunicação externa: o cancelamento não publica evento e não altera o registro histórico (seção 2.3 do enunciado). |
+
+O microsserviço de registro nunca participa dessas transações: a aprovação continua sendo decidida e
+efetivada só pela gestão.
+
+**Onde ficam concentradas as mudanças futuras.**
+
+| Contrato | Implementação na Etapa 1 | Substituído por | O que não muda |
+|---|---|---|---|
+| `MalhaAereaPort` | `MalhaAereaLocalAdapter` (JPA, tabelas locais) | `MalhaAereaHttpAdapter` (Etapa 3) | Casos de uso, domínio, regras de percurso, horários e ocupação |
+| `PublicadorAprovacaoPort` | `PublicadorAprovacaoLogAdapter` (só registra em log) | `OutboxPublicadorAprovacaoAdapter` + `OutboxRelayScheduler` (Etapa 4) | `AprovarPlanoUseCase` e o conteúdo do evento (`PlanoAprovadoEvento`) |
+| `FrotaPilotosRepositoryPort` | `FrotaPilotosRepositoryAdapter` (JPA) | Continua local | Pilotos e aeronaves ficam fora da extração |
+
+Tecnologias de integração (`RestClient`, Eureka, DTOs de transporte, RabbitMQ, outbox) só aparecem em
+`infrastructure/http` e `infrastructure/messaging`. A arquitetura em portas e adaptadores da Parte 1 foi
+mantida: as portas já ficavam no domínio e os adaptadores na infraestrutura, então bastou dividir uma porta e
+trocar adaptadores.
+
+**Evidências de que os fluxos anteriores continuam funcionando.** Na tag `etapa-1`, a aplicação ainda usa
+banco e adaptadores locais, e toda a suíte da Parte 1 passa sem alterar suas asserções: testes de domínio
+(`PercursoTest`, `TempoEChegadaTest`, `AutonomiaTest`, `AltitudeTest`, `SlotHorarioTest`,
+`RegraOperacaoTest`, `PousoEDisponibilidadeTest`, `CicloDeVidaTest`, `ReservaServiceTest`), de aplicação
+(`ConsultaDisponibilidadeTest`, ajustado só para receber a nova porta) e de integração (`PlanoDeVooIT`, que
+cobre a API, os erros e a persistência com PostgreSQL). `PlanoAprovadoEventoTest` cobre o novo snapshot. A
+migração V4 roda sobre a base da Parte 1 e mantém os planos e as reservas da carga inicial (ver M2).
+
 ## M1. Etapa 2: infraestrutura ao redor do monólito (Eureka + API Gateway)
 
 **Decisão.** Dois projetos Spring Boot novos, separados do monólito, em `infra/`:
@@ -491,6 +527,38 @@ arquitetura interna em camadas (`domain`, `application`, `infrastructure`) idên
   de uso); falhas de rede, timeout, `5xx` ou ausência de instância no Eureka lançam
   `ServicoExternoIndisponivelException` (`503 SERVICO_INDISPONIVEL`), impedindo aprovações com dados
   indisponíveis.
+
+**Como as referências locais foram substituídas sem perder planos e reservas.** A migração foi feita em
+dois passos, para que nenhuma versão intermediária ficasse sem dados:
+
+1. **V4 (Etapa 1): referências viram identificadores lógicos.** As chaves estrangeiras de `plano_voo`,
+   `trecho`, `reserva_aerovia` e `reserva_vaga` para `aeroporto`, `aerovia` e `vaga` foram removidas. As
+   referências que usavam o id técnico da vaga (`trecho.pouso_vaga_id`, `reserva_vaga.vaga_id`) foram
+   convertidas, com `UPDATE ... FROM vaga`, na identificação natural `(aeroporto_codigo, numero)`, que é a
+   mesma usada pelo cadastro. A regra de exclusividade passou a ser `UNIQUE (aeroporto_codigo, vaga_numero,
+   slot_inicio)`, então a prevenção de conflitos de slots continua garantida pelo banco da gestão. Códigos de
+   aeroporto e ids de aerovia já eram naturais (`POA`, `R1`…) e não precisaram de conversão.
+2. **V5 (Etapa 3): remoção do cadastro mestre local.** Só depois que todas as linhas passaram a guardar
+   identificadores naturais, e que o `cadastro-malha` passou a ser a fonte dos dados, as tabelas `aeroporto`,
+   `vaga` e `aerovia` foram removidas da base `planosvoo`. As reservas existentes não são tocadas nessa
+   migração.
+
+O `cadastro-malha` carrega POA, FLN, CWB, GRU, suas vagas e R1–R8 com os mesmos códigos, números e
+distâncias da Parte 1. Por isso, os identificadores guardados na gestão continuam resolvendo para os mesmos
+recursos. Na gestão ficam só identificadores e dados próprios do plano (altitudes, horários, permanências,
+reservas por slot); distância, origem e destino de aerovia e a lista de vagas vêm do cadastro.
+
+**Consequência e alternativa considerada.** Como `PlanoMapper` reconstrói `Aerovia` e `Aeroporto` pela
+`MalhaAereaPort`, consultar ou editar um plano também depende do cadastro estar no ar (`503` quando não
+está). A alternativa seria guardar na gestão uma cópia histórica dos dados da aerovia usados por cada
+trecho. Ela foi descartada porque as aerovias são imutáveis e o cadastro não oferece alteração nem exclusão:
+o dado consultado é sempre igual ao usado na aprovação, e uma cópia local criaria um segundo cadastro
+mestre, proibido pela seção 3 do enunciado. O histórico completo da aprovação, independente do cadastro, fica
+no `registro-aprovacoes` (M3).
+
+**Evidências.** `MalhaAereaHttpAdapterTest` (com `CadastroMalhaStubServer`) cobre `200`, `404`, timeout e
+serviço fora do ar; `CadastroMalhaApiTest` cobre o cadastro, a unicidade e a validação dos aeroportos de uma
+aerovia nova; os testes de domínio e `PlanoDeVooIT` continuam passando com as mesmas regras de ocupação.
 
 ## M3. Etapa 4: registro assíncrono de aprovações com Outbox Transacional e RabbitMQ
 
